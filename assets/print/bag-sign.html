@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<title>El Bash delivery bag sign (29 × 25 cm)</title>
+<!-- Printed card for the delivery bag, 290 × 250 mm. Render to PDF at that size. -->
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&family=Lalezar&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+<style>
+@page{size:290mm 250mm;margin:0}
+html,body{margin:0;width:290mm;height:250mm}
+*{box-sizing:border-box}
+body{position:relative;overflow:hidden;background:#1F4A37;color:#FAF5EC;font-family:Cairo,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,0) 0 14mm,rgba(255,255,255,.035) 14mm 28mm)}
+.wrap{position:absolute;inset:16mm;display:flex;flex-direction:column;align-items:center;text-align:center}
+.logo{width:150mm;margin-top:2mm}
+.tag{margin-top:6mm;font-family:Lalezar,Cairo,sans-serif;font-size:17mm;line-height:1.1;color:#F2B705}
+.row{margin-top:auto;width:100%;display:flex;align-items:center;justify-content:space-between;gap:10mm}
+.call{flex:1;background:#C8102E;color:#fff;border-radius:999px;padding:5mm 10mm;box-shadow:0 3mm 8mm -3mm rgba(0,0,0,.45)}
+.call b{display:block;font:800 9mm/1.2 Cairo}
+.call bdi{display:block;font:800 17mm/1.1 'Plus Jakarta Sans';letter-spacing:.5mm}
+.qr{display:flex;align-items:center;gap:5mm;flex:none}
+.qr .box{background:#fff;padding:2.5mm;border-radius:4mm;width:44mm;height:44mm}
+.qr .box img{width:100%;height:100%;display:block}
+.qr p{margin:0;width:38mm;font:800 7mm/1.3 Cairo;color:#F2B705}
+</style></head><body>
+<div class="wrap">
+  <img class="logo" src="../elbash/v4/noar-green.svg" alt="El Bash">
+  <div class="tag">من مطبخنا لبابك، سخن 🔥</div>
+  <div class="row">
+    <div class="call"><b>اتصل فينا</b><bdi>76 075 724</bdi></div>
+    <div class="qr"><div class="box"><img src="qr-menu.svg" alt="QR"></div><p>أو اطلب أونلاين من المنيو</p></div>
+  </div>
+</div>
+</body></html>
