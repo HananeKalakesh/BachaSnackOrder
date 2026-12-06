@@ -206,7 +206,9 @@ function discOf(o, text) {
 // After Accept and Ready: ask before opening WhatsApp, so skipping it keeps the cashier in the app
 function askWhatsapp(o, kind) { if (o && o.phone) { TD.wa = {o: o, kind: kind}; } }
 function who(o) {
-  var bits = (o.name ? '<b>' + esc(o.name) + '</b>' : '') + (o.phone ? '<span class="num ph">+' + esc(o.phone) + '</span>' : '');
+  var bits = (o.name ? '<b>' + esc(o.name) + '</b>' : '') + (o.phone ? '<span class="num ph">+' + esc(o.phone) + '</span>' : '') +
+    // a website order sent without a number: the customer's WhatsApp message with this order number tells who it is
+    (o.web && !o.phone ? '<span class="ph">📲 ' + bi('شوف رسالة الواتساب بالرقم #' + o.num, 'Match the WhatsApp message with #' + o.num) + '</span>' : '');
   return (bits ? '<div class="ohead">' + bits + '</div>' : '') + (o.type === 'Delivery' && o.address ? '<div class="addr">📍 ' + esc(o.address) + '</div>' : '');
 }
 // marks: after items were added to an order already in the kitchen, which lines it has and which are new

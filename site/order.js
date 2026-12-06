@@ -261,8 +261,11 @@ function sheetBase(key, qty) {
 function whatsappText(entries, name, phone, type, addr, note) {
   let total = 0, msg = t('Hi El Bash, I would like to place an order:') + '\n\n';
   entries.forEach(([n, it]) => { total += it.qty * it.price; msg += `• ${it.qty}${lang === 'ar' ? '×' : 'x'} ${tKey(n)} - ${lineMoney(n, it.qty, it.qty * it.price)}\n` });
-  msg += '\n*' + t('Total') + ':* ' + fmt(total) + ' (' + usdAlso(total) + ')\n\n*' + t('Name') + ':* ' + name + '\n*' + t('Phone') + ':* ' + phone + '\n*' + t('Order type') + ':* ' + t(type);
-  if (type === 'Delivery') msg += '\n*' + t('Address') + ':* ' + addr;
+  msg += '\n*' + t('Total') + ':* ' + fmt(total) + ' (' + usdAlso(total) + ')\n';
+  if (name) msg += '\n*' + t('Name') + ':* ' + name;
+  if (phone) msg += '\n*' + t('Phone') + ':* ' + phone;
+  msg += '\n*' + t('Order type') + ':* ' + t(type);
+  if (type === 'Delivery') msg += '\n*' + t('Address') + ':* ' + (addr || t('I will send my location here 📍'));
   if (note) msg += '\n*' + t('Notes') + ':* ' + note;
   return msg;
 }
@@ -278,6 +281,8 @@ function sentOrder(num, msg) {
   Object.keys(order).forEach(k => delete order[k]); $('#custNote').value = ''; saveCart(); cart();
   viaWhatsApp(t('🌐 Order #{n} (already in the app)').replace('{n}', num) + '\n' + msg, num);
 }
+// a random id kept on this phone: limits orders per phone when no number is given
+function deviceId() { let d = store.get('basha-device'); if (!d) { d = Math.random().toString(36).slice(2, 12); store.set('basha-device', d) } return d }
 let sending = false;
 $('.send').onclick = () => {
   const err = $('#formErr'), fail = m => { err.textContent = t(m); err.scrollIntoView({block: 'nearest'}) };
@@ -289,10 +294,9 @@ $('.send').onclick = () => {
   if (busyNow() && busyNow().mode === 'paused') { updateBusy(); err.textContent = $('#busyBanner').textContent; return }
   const name = $('#custName').value.trim(), phone = $('#custPhone').value.trim(), type = ($('input[name=otype]:checked') || {}).value,
     addr = $('#custAddr').value.trim(), note = $('#custNote').value.trim();
-  if (!name) return fail('Please enter your name.');
-  if ((phone.match(/\d/g) || []).length < 7) return fail('Please enter your WhatsApp number.');
+  // only Pickup or Delivery is needed: WhatsApp gives the shop the customer's name and number, and the location
   if (!type) return fail('Please choose Delivery or Pickup.');
-  if (type === 'Delivery' && !addr) return fail('Please enter your delivery address.');
+  if (phone && (phone.match(/\d/g) || []).length < 7) return fail('Please check your WhatsApp number.');
   store.set('basha-last', orderQtys()); saveCustomer();   // next time, this device fills in the same name and number
   const msg = whatsappText(entries, name, phone, type, addr, note);
   if (!CONFIG.orderUrl && !DEMO) return viaWhatsApp(msg);   // the demo always goes to the pretend app
@@ -300,7 +304,7 @@ $('.send').onclick = () => {
   sending = true; btn.disabled = true; btn.textContent = t('Sending…');
   const ctl = 'AbortController' in window ? new AbortController() : null, timer = ctl && setTimeout(() => ctl.abort(), 20000);
   const done = () => { clearTimeout(timer); sending = false; btn.disabled = false; btn.textContent = t('Send order') };
-  const body = JSON.stringify({action: 'webOrder', order: {name, phone, type, address: addr, note, lang, items: entries.flatMap(([k, it]) => [sheetItem(k, it.qty)].concat(adjExtras(itemOf(splitAdj(k).base), splitAdj(k).codes).map(c => ({name: EXTRA[c].name, qty: it.qty, sauces: []}))))}});
+  const body = JSON.stringify({action: 'webOrder', order: {device: deviceId(), name, phone, type, address: addr, note, lang, items: entries.flatMap(([k, it]) => [sheetItem(k, it.qty)].concat(adjExtras(itemOf(splitAdj(k).base), splitAdj(k).codes).map(c => ({name: EXTRA[c].name, qty: it.qty, sauces: []}))))}});
   (DEMO ? demoServer().then(d => d.post(JSON.parse(body))) : fetch(CONFIG.orderUrl, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body, signal: ctl && ctl.signal})
     .then(r => r.json())).then(res => {
       done();
@@ -309,7 +313,7 @@ $('.send').onclick = () => {
       const e = String(res && res.error || '');
       if (/not available/.test(e)) return fail('Some items are not available right now. Please remove them and send again.');
       if (/^(Too many|We are very busy|Please)/.test(e)) return fail(e);
-      if (/app key|Unknown action/i.test(e)) return viaWhatsApp(msg);   // the shop's script doesn't take website orders yet: WhatsApp, as before
+      if (/app key|Unknown action|enter your/i.test(e)) return viaWhatsApp(msg);   // (an older script that still wants the name and number: WhatsApp)   // the shop's script doesn't take website orders yet: WhatsApp, as before
       offer();
     }).catch(() => { done(); offer() });
 };
