@@ -45,7 +45,7 @@ $('#busySheet').addEventListener('click', function (e) {
 
 // Main items: closing one closes every menu item made with it (each item can still be brought back by hand)
 var BASES = [['Crispy', 'كريسبي', /crispy|loaded fries/i], ['Zinger', 'زنجر', /zinger/i], ['Escalope', 'إسكالوب', /escalope/i],
-  ['Cordon bleu', 'كوردون بلو', /cordon/i], ['Broasted', 'بروستد', /broasted/i], ['Wings', 'وينغز', /wings/i],
+  ['Cordon bleu', 'كوردون بلو', /cordon/i], ['Broasted', 'بروستد', /broasted/i], ['Wings', 'جوانح', /wings/i],
   ['Shawarma', 'شاورما', /shawarma/i], ['Tawouk', 'طاووق', /tawouk/i], ['Fajita', 'فاهيتا', /fajita/i],
   ['Francisco chicken', 'دجاج فرانسيسكو', /francisco|chicken sub/i], ['Boneless thighs', 'فخاد بلا عضم', /thighs/i],
   ['Grilled chicken', 'دجاج مشوي', /grilled chicken/i], ['Chicken kebab', 'كباب دجاج', /kebab/i],
