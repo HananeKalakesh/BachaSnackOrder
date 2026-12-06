@@ -130,6 +130,8 @@ var PRN = (function () {
 
   /* ---------- the ticket ---------- */
   var SAUCES_AR = {'Cocktail Sauce': 'كوكتيل', 'Ketchup': 'كاتشاب', 'Barbecue Sauce': 'باربكيو', 'Cheddar Sauce': 'تشيدر', 'Buffalo Sauce': 'بوفالو', 'Honey Mustard Sauce': 'هني ماستارد', 'Garlic Sauce': 'توم'};
+  // on the printed ticket only, "wings" reads جوانح (the menu, website and A3 keep وينغز)
+  function arName(x) { return String(x.ar || x.name).replace(/وينغز/g, 'جوانح') }
   var AR = 'Cairo, "Geeza Pro", sans-serif', EN = '"Plus Jakarta Sans", Helvetica, Arial, sans-serif';
   function ticket(o, money) {
     var W = opts().width, M = 30, c = document.createElement('canvas'), g = c.getContext('2d'), y = 0, ops = [];
@@ -163,7 +165,7 @@ var PRN = (function () {
     o.items.forEach(function (x) {
       var price = money ? money(x.price * x.qty).replace(' L.L.', '') : '', yy = y + 30;
       g.font = '700 22px ' + EN; var room = price ? g.measureText(price).width + 24 : 0;  // the price keeps its own space on the left
-      text(x.qty + ' × ' + (x.ar || x.name), AR, 30, 'right', W - M, {bold: true, rtl: true, max: W - 2 * M - room});
+      text(x.qty + ' × ' + arName(x), AR, 30, 'right', W - M, {bold: true, rtl: true, max: W - 2 * M - room});
       if (price) ops.push(function () { g.font = '700 22px ' + EN; g.textAlign = 'left'; g.direction = 'ltr'; g.fillStyle = '#000'; g.fillText(price, M, yy) });
       if (x.sauces && x.sauces.length) text('+ ' + x.sauces.map(function (s) { return SAUCES_AR[s] || s }).join(' + '), AR, 24, 'right', W - M, {rtl: true});
       y += 4;
