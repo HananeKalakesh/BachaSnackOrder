@@ -11,7 +11,7 @@
  *       the header and rows of those tabs (only the last N rows when last is given);
  *       dates come back as yyyy-mm-dd and times as HH:mm, in the sheet's time zone
  *   {action: 'webOrder', order: {...}}  NO key: an order from the menu website. Checked here against the Menu tab
- *       (prices come from the sheet), limited per phone number (or per phone when none is given; name, number and address are optional), and saved as Not paid with Status "Waiting"
+ *       (prices come from the sheet), limited per phone number, and saved as Not paid with Status "Waiting"
  *       until staff accept it in the app
  *   {action: 'files'}                 what is in the El Bash folder in Google Drive, by sub-folder
  *   {action: 'file', id}              one file from that folder as data (to share it, e.g. to a WhatsApp story)
@@ -289,12 +289,12 @@ function webOrder_(ss, o) {
   var text = function (v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n) };
   var name = text(o.name, 40), phone = phone_(o.phone), type = o.type === 'Delivery' ? 'Delivery' : 'Pickup';
   var address = text(o.address, 200), note = text(o.note, 200), lang = o.lang === 'ar' ? 'ar' : 'en';
-  // Name, number and address are optional: the customer then sends the order on WhatsApp with its number, and the
-  // chat gives the shop their name and number (and the location for a delivery)
-  var who = phone || 'dev:' + text(o.device, 24);
+  if (!name) throw new Error('Please enter your name.');
+  if (!phone) throw new Error('Please enter your WhatsApp number.');
+  // the delivery address is optional: the customer can send their location on WhatsApp
 
-  // Against spam: 3 orders per number (or phone, when no number is given) every 10 minutes, 40 website orders an hour in all
-  var cache = CacheService.getScriptCache(), mine = Number(cache.get('web:' + who) || 0), all = Number(cache.get('web:all') || 0);
+  // Against spam: 3 orders per number every 10 minutes, 40 website orders an hour in all
+  var cache = CacheService.getScriptCache(), mine = Number(cache.get('web:' + phone) || 0), all = Number(cache.get('web:all') || 0);
   if (mine >= 3) throw new Error('Too many orders from this number. Please call or WhatsApp us.');
   if (all >= 40) throw new Error('We are very busy right now. Please call or WhatsApp us.');
   var st = status_(ss);
@@ -350,7 +350,7 @@ function webOrder_(ss, o) {
   } finally {
     lock.releaseLock();
   }
-  cache.put('web:' + who, String(mine + 1), 600);
+  cache.put('web:' + phone, String(mine + 1), 600);
   cache.put('web:all', String(all + 1), 3600);
   return { ok: true, num: num, total: total };
 }
