@@ -227,6 +227,14 @@ $('#ord').addEventListener('input', function (e) {
   $('#discShow').innerHTML = d ? bi('خصم ', 'Discount ') + '<b class="num">' + $usd(d) + '</b> · ' + bi('بيدفعو ', 'they pay ') + '<b class="num">' + $usd(q.total - d) + '</b> <span class="num">' + ll(q.total - d) + '</span>'
     : d === null ? '<span class="owe">' + bi('لازم يكون أقل من الحساب', 'Must be less than the total') + '</span>' : '';
 });
+// An order whose items didn't load yet: load again first, so no empty ticket prints. A second tap goes on anyway.
+function itemsMissing(o) {
+  if (!EB.short(o) || TD.shortKey === o.key) return false;
+  TD.shortKey = o.key;
+  toast('أصناف الطلب #' + o.num + ' عم تحمّل، جرّب كمان مرة', 'Order #' + o.num + ': items still loading, tap again');
+  loadRecent().then(drawOrders, function () {});
+  return true;
+}
 $('#ord').addEventListener('click', function (e) {
   var b = e.target.closest('button');
   if (b && (b.dataset.accept || b.dataset.reject)) {
@@ -247,7 +255,7 @@ $('#ord').addEventListener('click', function (e) {
   // Print: one ticket each tap, always the whole order. An order not sent yet goes to the kitchen (Preparing) as it
   // prints; after items were added or changed, they go to the kitchen too as the whole order prints again.
   if (b && b.dataset.print) {
-    var pr = TD.list.filter(function (x) { return x.key === b.dataset.print })[0]; if (!pr) return;
+    var pr = TD.list.filter(function (x) { return x.key === b.dataset.print })[0]; if (!pr || itemsMissing(pr)) return;
     var news = !pr.done && !pr.ready && pr.sent !== '-' ? EB.unsent(pr) : [];
     if (!pr.done && !pr.ready && (pr.sent === '-' || news.length)) {
       var so = EB.toKitchen(pr, hhmmNow());
@@ -259,6 +267,7 @@ $('#ord').addEventListener('click', function (e) {
   if (b && b.dataset.step) {
     var s = TD.list.filter(function (x) { return x.key === b.dataset.k })[0]; if (!s) return;
     if (b.dataset.step === 'kitchen') {
+      if (itemsMissing(s)) return;
       // the whole order the first time, then only what was added; two tickets print (one for the kitchen, one for the bag)
       var add = s.sent === '-' ? null : EB.unsent(s);
       var sentO = EB.toKitchen(s, hhmmNow());
