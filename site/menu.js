@@ -101,7 +101,7 @@ const PIECES = {};              // 'Crispy Meal' -> {4: price, 5: price, ...}, f
 const SOLD = new Set();         // cards sold out for now: shown greyed, "Not available"
 const POPULAR = [];             // cards tagged "★ Popular" (Popular ticked), in the sheet's order
 const piecesOf = name => PIECES[name] || {};
-const SAUCE_TYPE = {'fries': 's', 'wings 1': 's1', 'wings 1-2': 's2', 'drinks 1': 'd1', 'drinks 2': 'd2'};   // the Sauces column
+const SAUCE_TYPE = {'fries': 's', 'wings 1': 's1', 'wings 1-2': 's2', 'drinks 1': 'd1', 'drinks 2': 'd2', 'sandwiches 2': 'w2'};   // the Sauces column
 /* ---------- offers (Menu tab category "Offers"): on sale only on CONFIG.offerDays ----------
    An offer's name says the week's sandwich after a dash ("Lunch Box – Zinger"). Offer cards show no photo (owner,
    2 Nov). Its drinks are chosen like sauces (Sauces column "drinks 1" or "drinks 2"). */
@@ -110,6 +110,7 @@ function offerDay() { if (/[?&]offers\b/.test(location.search)) return true; con
 const isOffer = name => GRID_OF_ITEM[name] === 'offerGrid';
 const offersNow = () => offerDay() ? data.offerGrid.filter(it => !SOLD.has(it[0])) : [];
 const drinkList = () => data.drinkGrid.filter(([n]) => !SOLD.has(n)).map(([n]) => n);
+const pairList = () => ['sandwichChickenGrid', 'sandwichBeefGrid', 'sandwichOtherGrid'].flatMap(g => data[g]).map(([n]) => n).filter(n => !SOLD.has(n) && !(CONFIG.notInPairs || []).includes(n));
 // 'Crispy Meal 4 PCS' -> 'Crispy Meal', and the same in Arabic ('وجبة كريسبي 4 قطع', '… قطعتين', '… نص كيلو')
 // 'علبة بطاطا صغيرة مع صوص وتشيدر' -> 'علبة بطاطا مع صوص وتشيدر' (a Small / Large size); 'كوب تشيدر (صغير)' -> 'كوب تشيدر'
 const sizeLess = n => String(n).replace(/\s*\(\d+\s*(قطعة|قطع)\)$/, '').replace(/\s+(\d+(?:[-\/]\d+)?\s*\S+|قطعتين|نص كيلو)$/, '').replace(/\s+(صغيرة|كبيرة)(?=\s|$)/, '').replace(/\s*\((صغير|كبير)\)$/, '');
@@ -398,7 +399,7 @@ function card([name, price, desc, type]) {
   // the card's hint leaves out a size's pieces ("½ KG or 1 KG"); the choice itself shows them ("½ KG (14 PCS)")
   const choiceText = type === 'o' ? t('Choose') + ' ' + OPTS[name].map(o => optLabel(o.label.replace(/\s*\(\d+(?:-\d+)?\s*PCS\)$/i, ''))).join(' ' + t('or') + ' ')
     : type === 'p' ? t('Choose') + ' ' + (pcs.length > 1 ? pcs[0] + ' ' + t('or') + ' ' : '') + optLabel(pcs[pcs.length - 1] + ' PCS')
-    : t({s2: 'Choose 1 or 2 sauces', s1: 'Choose 1 sauce', s: 'Choose your sauces', d1: 'Choose your drink', d2: 'Choose 2 drinks'}[type] || '');
+    : t({s2: 'Choose 1 or 2 sauces', s1: 'Choose 1 sauce', s: 'Choose your sauces', d1: 'Choose your drink', d2: 'Choose 2 drinks', w2: 'Choose any 2 sandwiches'}[type] || '');
   const icon = /zinger|hausa|buffalo/i.test(name) ? ' 🌶️' : /grilled chicken (plate|sandwich)|vegetable steak/i.test(name) ? ' 🥗' : '';
   const search = [name, inLang('ar', () => tName(name)), desc, inLang('ar', () => tDesc(desc))].join(' ').toLowerCase();
   const offer = isOffer(name), pop = POPULAR.includes(name), src = !offer && CONFIG.photos[name];
@@ -419,7 +420,7 @@ function promoPrice() {
   const p = $('#promo'), offers = offersNow();
   if (!p) return;
   if (offers.length) {
-    const low = offers.reduce((a, x) => x[1] < a[1] ? x : a, offers[0]), w = String(tName(low[0])).split(/\s+[–—-]\s+/)[1];   // the week's sandwich, in the page's language
+    const low = offers.find(x => x[3] === 'w2') || offers.reduce((a, x) => x[1] < a[1] ? x : a, offers[0]), w = String(tName(low[0])).split(/\s+[–—-]\s+/)[1];   // the week's sandwich, in the page's language
     p.dataset.target = 'offers'; p.classList.add('is-offer');
     $('#promoKicker').textContent = t('Tue · Wed · Thu only');
     $('#promoText').textContent = w ? t('Lunch Box: {s}, fries and a free drink').replace('{s}', w) : tName(low[0]);
@@ -435,6 +436,7 @@ function promoPrice() {
 }
 function render() {
   promoPrice();
+  $('.offer-days').textContent = t(offersNow().some(x => /^d[12]$/.test(x[3])) ? 'Tuesday, Wednesday and Thursday only · the drink is on us' : 'Tuesday, Wednesday and Thursday only');
   const pill = $('.pill[data-target=offers]'); if (pill) pill.hidden = !offersNow().length;
   Object.entries(data).forEach(([id, all]) => {
     const items = id === 'offerGrid' ? offersNow() : all;

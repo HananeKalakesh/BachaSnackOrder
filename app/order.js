@@ -79,9 +79,10 @@ var CUSTOM = {}, customN = 0;   // cart key ("c1") -> {name, ar, cat, price, usd
 CAT_AR[OPEN_SEC] = 'مبيعات تانية'; CAT_COLOR[OPEN_SEC] = GREEN; PAIRED.push(OPEN_SEC); LAYOUT[1].push(OPEN_SEC);
 // Items that come with sauces to choose, the same as on the website: [sauces, fewest, most]
 // drinks: an offer's free drinks, the Drinks on the menu (filled with the menu); the same drink can be chosen twice
-var SAUCES = {fries: ['Cocktail Sauce', 'Ketchup', 'Barbecue Sauce', 'Cheddar Sauce'], wings: ['Buffalo Sauce', 'Barbecue Sauce', 'Honey Mustard Sauce'], drinks: []};
+var SAUCES = {fries: ['Cocktail Sauce', 'Ketchup', 'Barbecue Sauce', 'Cheddar Sauce'], wings: ['Buffalo Sauce', 'Barbecue Sauce', 'Honey Mustard Sauce'], drinks: [], sandwiches: []};
+var NOT_IN_PAIRS = ['Fries Sandwich'];   // left out of an "any 2 sandwiches" offer, like the website (CONFIG.notInPairs)
 // from each item's Sauces in the Menu tab (fries, wings 1, wings 1-2, drinks 1, drinks 2), filled with the menu (useMenu)
-var CHOICE = {}, CHOICE_OF = {'fries': ['fries', 1, 4], 'wings 1': ['wings', 1, 1], 'wings 1-2': ['wings', 1, 2], 'drinks 1': ['drinks', 1, 1], 'drinks 2': ['drinks', 2, 2]};
+var CHOICE = {}, CHOICE_OF = {'fries': ['fries', 1, 4], 'wings 1': ['wings', 1, 1], 'wings 1-2': ['wings', 1, 2], 'drinks 1': ['drinks', 1, 1], 'drinks 2': ['drinks', 2, 2], 'sandwiches 2': ['sandwiches', 2, 2]};
 var SAUCE_AR = {'Cocktail Sauce': 'كوكتيل', 'Ketchup': 'كاتشاب', 'Barbecue Sauce': 'باربكيو', 'Cheddar Sauce': 'تشيدر', 'Buffalo Sauce': 'بوفالو', 'Honey Mustard Sauce': 'هني ماستارد'};
 function sauceList(list) { return bi(list.map(function (s) { return SAUCE_AR[s] || arName(s) }).join('، '), list.map(function (s) { return s.replace(/ Sauce$/, '') }).join(', ')) }
 
@@ -122,6 +123,7 @@ function useMenu(r) {
   });
   MENU = next; cart = moved;
   SAUCES.drinks = MENU.filter(function (m) { return m.cat === 'Drinks' && m.on }).map(function (m) { return m.name });
+  SAUCES.sandwiches = MENU.filter(function (m) { return / Sandwiches$/.test(m.cat) && m.on && !m.soldOut && NOT_IN_PAIRS.indexOf(m.name) < 0 }).map(function (m) { return m.name });
   CATS = []; MENU.forEach(function (it) { if (CATS.indexOf(it.cat) < 0) CATS.push(it.cat) }); CATS.push(OPEN_SEC);
   renderGrid(); renderCart();
 }
@@ -225,7 +227,7 @@ function askSauces(i) {
   var rule = CHOICE[MENU[i].name];
   picking = {i: i, chosen: []};
   $('#shT').innerHTML = bi(MENU[i].ar || MENU[i].name, MENU[i].name);
-  $('#shH').innerHTML = rule[0] === 'drinks' ? (rule[2] === 1 ? bi('اختار المشروب (علينا)', 'Choose the drink (free)') : bi('اختار مشروبين (علينا)', 'Choose 2 drinks (free)'))
+  $('#shH').innerHTML = rule[0] === 'sandwiches' ? bi('اختار أي ساندويشين (كبسة تانية لتنين من نفس النوع)', 'Choose any 2 sandwiches (tap twice for two of the same)') : rule[0] === 'drinks' ? (rule[2] === 1 ? bi('اختار المشروب (علينا)', 'Choose the drink (free)') : bi('اختار مشروبين (علينا)', 'Choose 2 drinks (free)'))
     : rule[2] === 1 ? bi('اختار صوص واحد', 'Choose 1 sauce') : rule[2] === 2 ? bi('اختار صوص أو تنين', 'Choose 1 or 2 sauces') : bi('اختار صوص أو أكتر', 'Choose one or more sauces');
   drawSauces();
   $('#sheet').hidden = false;
@@ -241,8 +243,8 @@ function drawSauces() {
 $('#shC').addEventListener('click', function (e) {
   var b = e.target.closest('.chip'); if (!b) return;
   var rule = CHOICE[MENU[picking.i].name], s = b.dataset.s, max = rule[2], at = picking.chosen.indexOf(s);
-  // drinks: each tap is one drink (tap twice for two of the same); when all are chosen, a tap starts again
-  if (rule[0] === 'drinks') picking.chosen = picking.chosen.length < max ? picking.chosen.concat([s]) : [s];
+  // drinks and sandwiches: each tap is one drink (tap twice for two of the same); when all are chosen, a tap starts again
+  if (rule[0] === 'drinks' || rule[0] === 'sandwiches') picking.chosen = picking.chosen.length < max ? picking.chosen.concat([s]) : [s];
   else if (at >= 0) picking.chosen.splice(at, 1);
   else if (max === 1) picking.chosen = [s];
   else if (picking.chosen.length < max) picking.chosen.push(s);

@@ -126,7 +126,7 @@ function itemsAr(text) {
   // "2 × Loaded Fries — Ketchup + Cheddar Sauce, 1 × Pepsi"
   return String(text).split(', ').map(function (p) {
     var m = p.match(/^(\d+) × (.*?)(?: — (.*))?$/); if (!m) return p;
-    return m[1] + ' × ' + arName(m[2]) + (m[3] ? ' (' + m[3].split(' + ').map(function (s) { return SAUCE_AR[s] || s }).join('، ') + ')' : '');
+    return m[1] + ' × ' + arName(m[2]) + (m[3] ? ' (' + m[3].split(' + ').map(function (s) { return SAUCE_AR[s] || arName(s) }).join('، ') + ')' : '');
   }).join('، ');
 }
 

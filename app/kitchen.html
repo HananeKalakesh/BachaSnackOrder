@@ -111,6 +111,8 @@ function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&'
 function T(ar, en) { return lang === 'en' ? en : ar }
 function bi(ar, en) { return '<span class="ar">' + esc(ar) + '</span><span class="en">' + esc(en) + '</span>' }
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v) } catch (e) { return null } }
+// an offer's chosen sandwiches and drinks, in Arabic from the menu
+function arName(en) { for (var i = 0; i < MENU_ALL.length; i++) if (MENU_ALL[i].name === en) return MENU_ALL[i].ar || en; return en }
 /* ticked items are kept on this iPad, so a reload doesn't lose them */
 // an item is ticked by what it is (name and sauces), so changing the order afterwards can't move a tick
 function tickId(x) { return x.name + '|' + (x.sauces || []).join('+') }
@@ -202,7 +204,7 @@ function render(fresh) {
         var ok = tk[tickId(x)];
         return '<button class="it' + (ok ? ' ok' : '') + '" data-i="' + i + '"><span class="box">' + (ok ? '✓' : '') + '</span>' +
           '<span class="qty num">' + x.qty + '</span><span class="nm">' + bi(x.ar || x.name, x.name) +
-          (x.sauces && x.sauces.length ? '<small class="sc">' + bi(x.sauces.map(function (s) { return SAUCE_AR[s] || s }).join('، '), x.sauces.join(', ')) + '</small>' : '') + '</span></button>';
+          (x.sauces && x.sauces.length ? '<small class="sc">' + bi(x.sauces.map(function (s) { return SAUCE_AR[s] || arName(s) }).join('، '), x.sauces.join(', ')) + '</small>' : '') + '</span></button>';
       }).join('') + '</div>' +
       (o.note ? '<div class="note">' + esc(o.note) + '</div>' : '') +
       (o.other.length ? '<div class="other">' + bi('مع الطلب: ' + o.other.map(function (x) { return x.qty + ' × ' + (x.ar || x.name) }).join('، '),

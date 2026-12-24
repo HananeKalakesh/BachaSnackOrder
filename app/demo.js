@@ -130,6 +130,9 @@ var EBDemo = (function () {
       'Card', 'Size', 'Sauces', 'Description', 'Description (Arabic)', 'Popular']].concat(menu.items.map(function (m) {
       return [m.cat, m.name, m.ar, m.usd ? '$' + m.usd : '', m.price || '', m.on, '', '', m.card || '', m.size || '', m.sauces || '', m.desc || '', m.descAr || '', !!m.popular];
     }));
+    // a preview of the "any 2 sandwiches" offer, until the real Menu tab has one
+    if (!menu.items.some(function (m) { return m.sauces === 'sandwiches 2' })) menuTab.push(['Offers', 'Any 2 Sandwiches & Small Fries', 'أي ساندويشين مع بطاطا صغيرة', '', 1000000, true, 'Kitchen', '', '', '', 'sandwiches 2',
+      'Any two sandwiches you like, mix and match, with a small fries box to share', 'أي ساندويشين على ذوقك، نقّي وخلّط، مع علبة بطاطا صغيرة عالجنب', false]);
     var settings = [['Settings', 'Value'], ['Demo sheet: nothing here is real.'], ['USD rate (L.L. per $1)', rate], ['PIN to lock the Sales screen', "'0000"], [''], [''], [''],
       ['Kitchen screen: minutes until an order turns yellow', 10], ['Kitchen screen: minutes until an order turns red', 20], ['Day ends at (hour, 0-12)', 2], ['App key', 'demo'], [''],
       ['Opening hours (website), e.g. 1 PM - 4 PM, 6 PM - 11 PM', '1 PM - 4 PM, 6 PM - 11 PM'], ['Closed day (website): a day name, e.g. Monday, or empty for none', 'Monday'],

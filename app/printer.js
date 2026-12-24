@@ -165,7 +165,7 @@ var PRN = (function () {
       g.font = '700 22px ' + EN; var room = price ? g.measureText(price).width + 24 : 0;  // the price keeps its own space on the left
       text(x.qty + ' × ' + (x.ar || x.name), AR, 30, 'right', W - M, {bold: true, rtl: true, max: W - 2 * M - room});
       if (price) ops.push(function () { g.font = '700 22px ' + EN; g.textAlign = 'left'; g.direction = 'ltr'; g.fillStyle = '#000'; g.fillText(price, M, yy) });
-      if (x.sauces && x.sauces.length) text('+ ' + x.sauces.map(function (s) { return SAUCES_AR[s] || s }).join(' + '), AR, 24, 'right', W - M, {rtl: true});
+      if (x.sauces && x.sauces.length) text('+ ' + x.sauces.map(function (s) { return SAUCES_AR[s] || arName(s) }).join(' + '), AR, 24, 'right', W - M, {rtl: true});
       y += 4;
     });
     if (o.note) { rule(2); text('ملاحظة: ' + o.note, AR, 26, 'right', W - M, {bold: true, rtl: true}) }

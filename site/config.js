@@ -58,13 +58,15 @@ const CONFIG = {
   // Offers (Menu tab category "Offers") are on sale only on these days (Beirut business day: 0=Sun … 6=Sat);
   // the other days the Offers section, its pill and its banner are hidden
   offerDays: [2, 3, 4],          // Tuesday, Wednesday, Thursday (owner, 2 Nov 2026)
+  notInPairs: ['Fries Sandwich'],   // left out of an "any 2 sandwiches" offer (Sauces column "sandwiches 2"); every other sandwich is in
   cartHours: 24,                 // a saved cart is kept for this many hours
   usdRate: 89500                 // L.L. per $1, used for items priced in $ (e.g. '$15')
 };
 
 /* Sauces offered in the choice popup.
    type 's' = any number of SAUCES.fries · 's1' = 1 of SAUCES.wings · 's2' = 1 or 2 of SAUCES.wings · 'p' = pick number of pieces
-   · 'o' = pick a size (then its sauces, if it has any) · 'd1' / 'd2' = pick 1 or 2 drinks (the Drinks on the menu) */
+   · 'o' = pick a size (then its sauces, if it has any) · 'd1' / 'd2' = pick 1 or 2 drinks (the Drinks on the menu)
+   · 'w2' = pick any 2 sandwiches (the sandwiches on the menu) */
 const SAUCES = {
   fries: ['Cocktail Sauce', 'Ketchup', 'Barbecue Sauce', 'Cheddar Sauce'],
   wings: ['Buffalo Sauce', 'Barbecue Sauce', 'Honey Mustard Sauce']

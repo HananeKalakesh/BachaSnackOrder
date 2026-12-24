@@ -36,7 +36,7 @@ function cart() {
 // Suggest drinks in the cart when the order has none
 function upsell() {
   const drinks = data.drinkGrid.filter(([n]) => !SOLD.has(n));
-  if (!drinks.length || data.drinkGrid.some(([n]) => order[n]) || Object.keys(order).some(k => isOffer(itemOf(splitAdj(k).base)))) return '';   // an offer has its drinks
+  if (!drinks.length || data.drinkGrid.some(([n]) => order[n]) || Object.keys(order).some(k => /^d[12]$/.test((ITEMS[itemOf(splitAdj(k).base)] || [])[3]))) return '';   // an offer has its drinks
   return `<div class="upsell"><p>🥤 ${t('Add a drink?')}</p><div>${drinks.map(([n, p]) => `<button type="button" data-act="drink" data-key="${esc(n)}">+ ${esc(tName(n))} · ${fmt(p)}</button>`).join('')}</div></div>`;
 }
 // Short "Added" message + cart button bump after adding from the menu
@@ -80,10 +80,10 @@ function renderChoiceOptions() {
   const ty = selectedChoice.type, box = (v, label) => `<label><input type="checkbox" value="${esc(v)}"> <span>${label}</span></label>`;
   if (ty !== 'adj') $('#choiceFor').textContent = tName(selectedChoice.name);
   $('#choiceErr').textContent = '';
-  $('#choiceTitle').textContent = t(ty === 'p' ? 'Choose number of pieces' : ty === 'o' ? 'Choose the size' : ty === 'd1' ? 'Choose your drink' : ty === 'd2' ? 'Choose 2 drinks' : 'Choose your sauces');
+  $('#choiceTitle').textContent = t(ty === 'p' ? 'Choose number of pieces' : ty === 'o' ? 'Choose the size' : ty === 'd1' ? 'Choose your drink' : ty === 'd2' ? 'Choose 2 drinks' : ty === 'w2' ? 'Choose any 2 sandwiches' : 'Choose your sauces');
   selectedChoice.sauce = '';
   $('#confirmChoice').textContent = t(ty === 'adj' ? 'Done' : 'Add to order');
-  $('#choiceOptions').classList.toggle('chipset', ty === 'adj');
+  $('#choiceOptions').classList.toggle('chipset', ty === 'adj' || ty === 'w2');
   if (ty === 'adj') {
     const k = selectedChoice.key, a = splitAdj(k), opts = adjOptions(itemOf(a.base)), q = order[k].qty;
     $('#choiceFor').textContent = tKeyBase(a.base);
@@ -107,6 +107,10 @@ function renderChoiceOptions() {
     $('#choiceHint').textContent = t(ty === 'd1' ? 'The drink is on us.' : 'The drinks are on us.');
     const list = n => drinkList().map(d => `<label><input type="radio" name="drk${n}" value="${esc(d)}"> <span>${esc(tName(d))}</span></label>`).join('');
     $('#choiceOptions').innerHTML = ty === 'd1' ? list(1) : `<p class="choice-sub">${t('Drink 1')}</p>${list(1)}<p class="choice-sub">${t('Drink 2')}</p>${list(2)}`;
+  } else if (ty === 'w2') {   // any 2 sandwiches: one list for each, so two of the same can be chosen
+    $('#choiceHint').textContent = t('Mix and match, or take two of the same.');
+    const list = n => `<p class="choice-sub">${t('Sandwich ' + n)}</p><div class="chips">${pairList().map(d => `<label><input type="radio" name="sw${n}" value="${esc(d)}"> <span>${esc(tName(d).replace(/^ساندويش\s+|\s+Sandwich$/, ''))}</span></label>`).join('')}</div>`;
+    $('#choiceOptions').innerHTML = list(1) + list(2);
   } else if (ty === 's') {
     $('#choiceHint').textContent = t('Select one or more sauces.');
     $('#choiceOptions').innerHTML = SAUCES.fries.map(v => box(v, tSauce(v))).join('');
@@ -164,6 +168,13 @@ $('#confirmChoice').onclick = () => {
     const two = selectedChoice.type === 'd2', drinks = [1, 2].slice(0, two ? 2 : 1).map(n => ($$(`#choiceModal input[name=drk${n}]:checked`)[0] || {}).value);
     if (!drinks.every(Boolean)) return err(two ? 'Please choose 2 drinks.' : 'Please choose your drink.');
     const key = selectedChoice.name + ' [' + drinks.join(', ') + ']';
+    add(key, selectedChoice.price);
+    added(key);
+  } else if (selectedChoice.type === 'w2') {
+    const two = [1, 2].map(n => ($$(`#choiceModal input[name=sw${n}]:checked`)[0] || {}).value), all = pairList();
+    if (!two.every(Boolean)) return err('Please choose 2 sandwiches.');
+    two.sort((a, b) => all.indexOf(a) - all.indexOf(b));   // menu order, so the same pair shares a line
+    const key = selectedChoice.name + ' [' + two.join(', ') + ']';
     add(key, selectedChoice.price);
     added(key);
   } else {
