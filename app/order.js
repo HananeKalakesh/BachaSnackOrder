@@ -367,6 +367,7 @@ function editOrder(o, back) {   // back: the screen to return to (Today's orders
   EDIT = {day: o.day, num: o.num, order: o, back: back || 'orders'}; fee = o.fee || 0;
   $('#note').value = o.note || ''; $('#cname').value = o.name || ''; setKind(o.type || ''); setMethod(o.payment);
   showView('order'); renderGrid(); renderCart();
+  if (EB.short(o)) alert(T('أصناف هالطلب ما حمّلت كلها. الغي وجرّب بعد شوي، أو زيدها من جديد: ', 'Not all of this order\'s items loaded. Cancel and try again in a moment, or add them again: ') + o.text);
   if (gone.length) alert(T('هالأصناف مش عالمنيو هلّق، رح تنشال إذا حفظت: ', 'These items are no longer on the menu and will be removed if you save: ') + gone.join(', '));
 }
 $('#editCancel').addEventListener('click', function () { var to = EDIT ? EDIT.back : 'orders'; EDIT = null; resetOrder(); showView(to) });

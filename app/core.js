@@ -199,6 +199,10 @@ var EB = (function () {
     return list;
   };
 
+  // Its items didn't all load: the lines don't add up to the order's total. It happens when the sheet is read just while
+  // the order is being saved (the order's row is there, its items not yet).
+  EB.short = function (o) { return Math.abs(o.items.reduce(function (a, x) { return a + x.qty * x.price }, 0) - o.total) > 1 };
+
   // An order that counts (kitchen, Sales, Not paid): not a website order still waiting, and not one turned down
   function live(o) { return o.status !== 'Waiting' && o.status !== 'Rejected' }
 
@@ -275,6 +279,19 @@ var EB = (function () {
       if (f.t === 'ready' && i >= 0) list[i].ready = f.ready;
       if (f.t === 'unsent' && i >= 0) { list[i].sent = '-'; list[i].items.forEach(function (x) { x.sentQty = 0 }) }
     });
+    // items that didn't load: from this iPad's own copy of the same order, when it was saved here
+    if (!kind) {
+      var own = null;
+      list.forEach(function (o) {
+        if (!o.items || !EB.short(o)) return;
+        own = own || (get('eb-sent') || []).concat(outbox());
+        own.forEach(function (c) {
+          var f = c.effect || {};
+          if ((f.t === 'save' || f.t === 'edit') && !f.kind && f.key === o.key && f.order.text === o.text && f.order.total === o.total && !EB.short(f.order))
+            o.items = JSON.parse(JSON.stringify(f.order.items));
+        });
+      });
+    }
     list.forEach(function (o) { o.live = live(o) });
     return list;
   };
@@ -310,6 +327,11 @@ var EB = (function () {
       {t: 'save', key: o.key, order: o});
   };
   EB.update = function (o) {
+    // its items didn't all load here: change the order's row only, never replace the items the sheet has
+    if (EB.short(o)) {
+      var cells = orderCells(o); delete cells['Item count'];
+      return EB.send([{op: 'update', tab: 'Orders', where: where(o), set: cells}], {t: 'edit', key: o.key, order: o});
+    }
     EB.send([{op: 'update', tab: 'Orders', where: where(o), set: orderCells(o)}, {op: 'remove', tab: 'Order Items', where: where(o)},
       {op: 'append', tab: 'Order Items', rows: itemRows(o), needs: {tab: 'Orders', where: where(o)}}], {t: 'edit', key: o.key, order: o});
   };
