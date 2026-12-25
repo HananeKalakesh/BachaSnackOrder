@@ -10,7 +10,16 @@ var EB = (function () {
   EB.demo = DEMO;
 
   function get(k) { try { return JSON.parse(localStorage.getItem(PRE + k)) } catch (e) { return null } }
-  function put(k, v) { try { localStorage.setItem(PRE + k, JSON.stringify(v)); return true } catch (e) { return false } }
+  // No storage space left: the copies loaded from the sheet go first (they load again), never the changes waiting to be sent
+  function put(k, v) {
+    var t = JSON.stringify(v);
+    try { localStorage.setItem(PRE + k, t); return true } catch (e) {}
+    if (k.indexOf('eb-read-') === 0) return false;
+    try {
+      Object.keys(localStorage).forEach(function (x) { if (x.indexOf(PRE + 'eb-read-') === 0 && x !== PRE + 'eb-read-menu') localStorage.removeItem(x) });
+      localStorage.setItem(PRE + k, t); return true;
+    } catch (e) { return false }
+  }
   function pad(n) { return ('0' + n).slice(-2) }
   function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) }
   function num(v) { return Number(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')) || 0 }
@@ -80,8 +89,9 @@ var EB = (function () {
   EB.now = function () { return Date.now() + clock };
   // tabs: {'Orders': 300, 'Menu': 0} = the last 300 rows of Orders, every row of Menu
   EB.read = function (name, tabs) {
+    var asked = Date.now();   // the copy is as old as the moment it was asked for: a change sent while it was loading may not be in it
     return remote({action: 'read', tabs: Object.keys(tabs).map(function (t) { return {tab: t, last: tabs[t] || undefined} })}).then(function (r) {
-      r.at = Date.now(); clock = r.now - Date.now(); put('eb-clock', clock);
+      r.at = asked; clock = r.now - Date.now(); put('eb-clock', clock);
       put('eb-read-' + name, r);
       return r;
     });
@@ -222,19 +232,28 @@ var EB = (function () {
     if (!put('eb-outbox', q)) alert('This iPad is out of storage space: the change could not be kept.');
     changed(); EB.flush();
   };
-  var flushing = false;
+  // Changes waiting together go in one request, in order (up to BATCH): one trip to the sheet instead of one each. All are safe
+  // to send twice. If the sheet refuses a group, its changes go one by one, so only the bad one is taken out.
+  var flushing = false, BATCH = 8, single = 0;
   EB.flush = function () {
     if (flushing) return;
-    var q = outbox().filter(function (c) { return !held(c) }); if (!q.length) return;
+    var q = outbox().filter(function (c) { return !held(c) }).slice(0, single ? 1 : BATCH); if (!q.length) return;
     flushing = true;
-    remote({action: 'write', ops: q[0].ops}).then(function (r) {
-      var n = r && r.results && r.results[0] && r.results[0].num;
-      if (n) renumbered(q[0], n);
-      drop(q[0].id); remember(q[0]); flushing = false; changed(); EB.flush();
+    remote({action: 'write', ops: q.reduce(function (a, c) { return a.concat(c.ops) }, [])}).then(function (r) {
+      var at = 0;
+      q.forEach(function (c) {
+        var n = r && r.results && r.results[at] && r.results[at].num; at += c.ops.length;
+        if (n) renumbered(c, n);
+        drop(c.id); remember(c);
+      });
+      if (single) single--;
+      flushing = false; changed(); EB.flush();
     }, function (e) {
       flushing = false;
       if (e.offline) return changed();
       if (e.badKey) return EB.onKey && EB.onKey();
+      if (q.length > 1) { single = q.length; return EB.flush() }
+      if (single) single--;
       if (waitsForScript(e)) {
         put('eb-outbox', outbox().map(function (c) { if (c.id === q[0].id) c.held = Date.now(); return c }));
         changed(); return EB.flush();

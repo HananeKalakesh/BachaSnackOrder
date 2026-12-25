@@ -83,9 +83,9 @@ function showExpenses() {
     drawExpenses();
   });
   // sales for the profit, the same data as the Sales tab
-  if (!SALES) EB.read('sales', {'Orders': 0, 'Order Items': 0}).then(function (r) { SALES = r; drawExpenses() }, function () {});
+  loadSales().then(function () { drawExpenses() }, function () {});
   // other income for the profit (Other income tab)
-  if (!IN.data) EB.read('income', {'Income': 0}).then(function (r) { IN.data = r; drawExpenses() }, function () {});
+  EB.read('income', {'Income': 0}).then(function (r) { IN.data = r; drawExpenses() }, function () {});
 }
 
 // Totals for a list of purchases: running costs (taken off the profit), equipment (an investment, apart), by category and type

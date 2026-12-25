@@ -24,7 +24,7 @@ function boxes() {
 // What the orders say came in on a day: cash and Whish (Split orders are shared between the two)
 function boxSales(day) {
   if (!(SALES || EB.cached('sales'))) return null;
-  var s = EB.report(salesOrders(), day, day).summary;
+  var s = salesDay(day);
   return {cash: s.cashLbp, whish: s.whishLbp};
 }
 /* Checks on a count, so a missing 000 can't be saved by mistake (the L.L. typed as 2240 instead of 2,240,000).
@@ -102,13 +102,14 @@ function drawerToday() {
   if (!(SALES || EB.cached('sales'))) return null;
   var today = ymd(bizDate());
   if ((boxes() || []).some(function (x) { return x.day === today })) return {counted: true};
-  var r = EB.report(salesOrders(), today, today), d = r.days.filter(function (x) { return x.date === today })[0], m = r.summary;
-  return {sales: d ? d.sales : 0, cash: m.cashLbp, whish: m.whishLbp, unpaid: m.unpaidLbp, unpaidN: m.unpaidOrders};
+  var m = salesDay(today);
+  return {sales: m.sales, cash: m.cashLbp, whish: m.whishLbp, unpaid: m.unpaidLbp, unpaidN: m.unpaidOrders};
 }
 function restoCard() {
   var bal = chefBalance(), d = drawerToday();
   var h = '<div class="card resto"><div class="rhero"><small>🏪 ' + bi('مع المطعم هلّق', 'With the resto now') + '</small>';
-  if (bal == null || !d) return h + '<b class="usd">…</b></div></div>';
+  var fresh = freshLine();
+  if (bal == null || !d) return h + '<b class="usd">…</b></div>' + fresh + '</div>';
   var today = d.counted ? 0 : d.sales, own = Math.round(today * OWNERS_PCT / 100);
   h += '<b class="usd num">' + $usd(bal + today) + '</b><small class="ll num">' + ll(bal + today) + '</small>' +
     '<div class="req">' + bi('آخر عدّ ', 'Last count ') + '<b class="num">' + $usd(bal) + '</b>' +
@@ -126,7 +127,7 @@ function restoCard() {
       chip('💰', 'للأصحاب ' + OWNERS_PCT + '٪', 'Owners ' + OWNERS_PCT + '%', tc.owners) + chip('🏪', 'للمطعم', 'To the resto', tc.left, 'keep') + '</div>' +
       (td ? '<p class="note2 rdiff">' + diffLine(td) + '</p>' : '');
   }
-  return h + '<p class="muted note2">' + bi('كل الدخل والصناديق المعدودة ناقص كل المصاريف وربح الأصحاب، ومبيعات اليوم اللي لسا ما انعدّت. المش مدفوع مش محسوب.', 'All income and counted cash boxes minus every expense and the owners\' share, plus today\'s sales not counted yet. Not paid isn\'t included.') + '</p></div>';
+  return h + '<p class="muted note2">' + bi('كل الدخل والصناديق المعدودة ناقص كل المصاريف وربح الأصحاب، ومبيعات اليوم اللي لسا ما انعدّت. المش مدفوع مش محسوب.', 'All income and counted cash boxes minus every expense and the owners\' share, plus today\'s sales not counted yet. Not paid isn\'t included.') + '</p>' + fresh + '</div>';
 }
 function handOwners(day) {
   return (purchases() || []).filter(function (p) { return p.cat === 'Owners' && p.day === day && p.key.indexOf('own-') !== 0 });
@@ -140,15 +141,41 @@ function showSandouk() {
   }
   BX.locked = false;
   drawSandouk();
-  EB.read('sandouk', {'Sandouk': 0}).then(function (r) { BX.data = r; BX.err = ''; drawSandouk() }, function (e) {
+  loadBox();
+}
+// everything on this screen, always the newest: it used to keep the orders from when the app was opened, so the count was
+// compared with old numbers at the end of the night
+function loadBox() {
+  EB.read('sandouk', {'Sandouk': 0}).then(function (r) { BX.data = r; BX.err = ''; refreshBox() }, function (e) {
     if (/Unknown tab/.test(e.message)) { BX.data = {Sandouk: null, at: 0}; BX.err = '' }
     else BX.err = e.offline ? 'OFFLINE' : (e.message || String(e));
-    drawSandouk();
+    refreshBox();
   });
-  if (!SALES) EB.read('sales', {'Orders': 0, 'Order Items': 0}).then(function (r) { SALES = r; drawSandouk() }, function () {});
-  if (!EX.data) EB.read('purchases', {'Purchases': 0}).then(function (r) { EX.data = r; drawSandouk() }, function () {});
-  if (!IN.data) EB.read('income', {'Income': 0}).then(function (r) { IN.data = r; drawSandouk() }, function (e) { if (/Unknown tab/.test(e.message)) { IN.data = {Income: null, at: 0}; drawSandouk() } });
+  loadSales().then(function () { BX.old = false; refreshBox() }, function () { BX.old = true; refreshBox() });
+  EB.read('purchases', {'Purchases': 0}).then(function (r) { EX.data = r; refreshBox() }, function () {});
+  EB.read('income', {'Income': 0}).then(function (r) { IN.data = r; refreshBox() }, function (e) { if (/Unknown tab/.test(e.message)) { IN.data = {Income: null, at: 0}; refreshBox() } });
 }
+// New numbers arriving: while the count is being typed only the numbers change, so the keyboard stays open
+function refreshBox() {
+  if (BX.locked || $('#boxView').style.display !== 'block') return;
+  var el = document.activeElement, card = $('#box .resto');
+  if (!(el && el.tagName === 'INPUT' && el.closest('#box') && card)) return drawSandouk();
+  card.outerHTML = restoCard(); drawBoxCalc();
+}
+// how new the orders in these numbers are
+function freshLine() {
+  if (!SALES) return '<p class="offline">⏳ ' + (BX.old ? bi('ما قدر يحمّل: الأرقام من آخر مرة', 'Could not load: these numbers are from last time') : bi('عم يحمّل آخر الطلبات… الأرقام لسا قديمة', 'Loading the latest orders… these numbers are still old')) + '</p>';
+  var t = '<b class="num">' + t12(EB.hhmm(SALES.at)) + '</b>';
+  return BX.old ? '<p class="offline">⚠️ ' + bi('ما قدر يحدّث: الأرقام من ', 'Could not refresh: numbers from ') + t + '</p>' : '<p class="muted note2">' + bi('الطلبات محدّثة ', 'Orders updated ') + t + '</p>';
+}
+// Management left open: Today and the Dashboard refresh by themselves every minute and a half, and at once when the app is opened again
+function pollMoney() {
+  if (document.hidden || !MANAGE || !EB.key() || !SET.loaded) return;
+  if ($('#boxView').style.display === 'block') loadBox();
+  else if ($('#dashView').style.display === 'block') loadSales().then(drawDash, function () {});
+}
+setInterval(pollMoney, 90000);
+document.addEventListener('visibilitychange', pollMoney);
 
 function boxDate(d) { return d.slice(8) + '/' + d.slice(5, 7) + '/' + d.slice(2, 4) }
 
@@ -241,6 +268,14 @@ $('#box').addEventListener('input', function (e) {
 $('#box').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b || BX.locked) return;
   if (b.id === 'bSave') {
+    // the count is saved against the newest orders: loaded again first (offline: saved with the last ones)
+    if (!BX.go && !(SALES && Date.now() - SALES.at < 20000)) {
+      if (BX.wait) return;
+      BX.wait = true; b.disabled = true; b.innerHTML = bi('عم يحدّث الطلبات…', 'Getting the latest orders…');
+      var then = function (failed) { BX.wait = false; BX.old = failed; if (document.activeElement) document.activeElement.blur(); refreshBox(); var s = $('#bSave'); if (!s) return; s.disabled = false; BX.go = true; try { s.click() } finally { BX.go = false } };
+      loadSales().then(function () { then(false) }, function () { then(true) });
+      return;
+    }
     var day = $('#bDate').value, cashLbp = Number($('#bCash').value) || 0, cashUsd = Number($('#bUsd').value) || 0, whish = Number($('#bWhish').value) || 0, whishUsd = Number($('#bWhishUsd').value) || 0;
     var err = function (ar, en) { $('#bErr').innerHTML = bi(ar, en) };
     if (!/^\d{4}-\d\d-\d\d$/.test(day)) return err('اختار التاريخ', 'Choose the date');

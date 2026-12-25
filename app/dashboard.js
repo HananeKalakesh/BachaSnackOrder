@@ -8,12 +8,12 @@ function showDash() {
   }
   DS.locked = false; S.all = {}; S.rate = RATE;
   drawDash();
-  EB.read('sales', {'Orders': 0, 'Order Items': 0}).then(function (r) { SALES = r; S.all = {}; S.years = {}; S.months = {}; S.days = {}; S.err = ''; drawDash() }, function (e) {
+  loadSales().then(function () { drawDash() }, function (e) {
     S.err = e.offline ? (EB.cached('sales') ? 'OFFLINE' : 'OFFLINE_EMPTY') : (e.message || String(e)); drawDash();
   });
   EB.read('purchases', {'Purchases': 0}).then(function (r) { EX.data = r; drawDash() }, function () {});
   EB.read('sandouk', {'Sandouk': 0}).then(function (r) { BX.data = r; drawDash() }, function (e) { if (/Unknown tab/.test(e.message)) { BX.data = {Sandouk: null, at: 0}; drawDash() } });
-  if (!IN.data) EB.read('income', {'Income': 0}).then(function (r) { IN.data = r; drawDash() }, function (e) { if (/Unknown tab/.test(e.message)) { IN.data = {Income: null, at: 0}; drawDash() } });
+  EB.read('income', {'Income': 0}).then(function (r) { IN.data = r; drawDash() }, function (e) { if (/Unknown tab/.test(e.message)) { IN.data = {Income: null, at: 0}; drawDash() } });
 }
 function drawDash() {
   if (DS.locked || $('#dashView').style.display !== 'block') return;

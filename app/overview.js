@@ -14,7 +14,7 @@ function showOverview() {
   OV.locked = false;
   drawOverview();
   var fail = function (e) { OV.err = e.offline ? 'OFFLINE' : (e.message || String(e)); drawOverview() };
-  EB.read('sales', {'Orders': 0, 'Order Items': 0}).then(function (r) { SALES = r; OV.err = ''; drawOverview() }, fail);
+  loadSales().then(function () { OV.err = ''; drawOverview() }, fail);
   EB.read('purchases', {'Purchases': 0}).then(function (r) { EX.data = r; drawOverview() }, function (e) { if (/Unknown tab/.test(e.message)) { EX.data = {Purchases: null, at: 0}; drawOverview() } else fail(e) });
   EB.read('income', {'Income': 0}).then(function (r) { IN.data = r; drawOverview() }, function (e) { if (/Unknown tab/.test(e.message)) { IN.data = {Income: null, at: 0}; drawOverview() } });
 }
