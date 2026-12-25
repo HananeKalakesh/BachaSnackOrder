@@ -36,8 +36,8 @@ function showIncome() {
     drawIncome();
   });
   // sales and expenses for the balance
-  if (!SALES) EB.read('sales', {'Orders': 0, 'Order Items': 0}).then(function (r) { SALES = r; drawIncome() }, function () {});
-  if (!EX.data) EB.read('purchases', {'Purchases': 0}).then(function (r) { EX.data = r; drawIncome() }, function () {});
+  loadSales().then(function () { drawIncome() }, function () {});
+  EB.read('purchases', {'Purchases': 0}).then(function (r) { EX.data = r; drawIncome() }, function () {});
 }
 
 function incNote() {

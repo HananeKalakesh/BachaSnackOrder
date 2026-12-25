@@ -134,10 +134,13 @@ function setting_(ss, label) {
 /** Dates as yyyy-mm-dd, times (dates in 1899) as HH:mm, both in the sheet's time zone. */
 function cell_(v, tz) {
   if (!(v instanceof Date)) return v;
-  if (v.getFullYear() < 1900) return Utilities.formatDate(v, tz, 'HH:mm');
+  var k = tz + v.getTime();   // the same few days come back on thousands of rows: each is written out once
+  if (k in CELLS) return CELLS[k];
   var hm = Utilities.formatDate(v, tz, 'HH:mm');
-  return Utilities.formatDate(v, tz, 'yyyy-MM-dd') + (hm === '00:00' ? '' : ' ' + hm);
+  if (v.getFullYear() < 1900) return CELLS[k] = hm;
+  return CELLS[k] = Utilities.formatDate(v, tz, 'yyyy-MM-dd') + (hm === '00:00' ? '' : ' ' + hm);
 }
+var CELLS = {};
 
 function sheet_(ss, tab) {
   if (TABS.indexOf(tab) < 0 && !/^[A-Z][A-Za-z ]{1,39}$/.test(String(tab))) throw new Error('Unknown tab: ' + tab);
@@ -180,9 +183,10 @@ function matches_(sh, where, tz) {
   if (!names.length) throw new Error('A change needs a where');
   var cols = columns_(sh, names, false), last = sh.getLastRow(), found = [];
   if (last < 2) return found;
-  var v = sh.getRange(2, 1, last - 1, sh.getLastColumn()).getValues();
-  for (var r = 0; r < v.length; r++) {
-    var ok = names.every(function (n) { return String(cell_(v[r][cols[n] - 1], tz)) === String(where[n]) });
+  // only the columns it looks in, not the whole tab (it grows every day)
+  var v = names.map(function (n) { return sh.getRange(2, cols[n], last - 1, 1).getValues() });
+  for (var r = 0; r < last - 1; r++) {
+    var ok = names.every(function (n, i) { return String(cell_(v[i][r][0], tz)) === String(where[n]) });
     if (ok) found.push(r + 2);
   }
   return found;

@@ -46,7 +46,31 @@ function salesNote() {
 }
 /* Every order, loaded when the Sales tab opens; each period's totals are worked out here from them */
 var SALES = null;
-function salesOrders() { var r = SALES || EB.cached('sales'); return EB.withPending(EB.orders(r, MENU_ALL, DAY_END), r && r.at) }
+// Every order since the start. Building them is heavy, so it is done again only when something changed (a new load, the menu, a
+// change made on this device), like knownOrders. Saved copies are read once, not on every look.
+var SOLD_LIST = {}, SAVED_SALES;
+function salesOrders() {
+  var r = SALES || SAVED_SALES || (SAVED_SALES = EB.cached('sales')), stamp = EB.stamp(), k = SOLD_LIST;
+  if (!(k.list && k.r === r && k.menu === MENU_ALL && k.dayEnd === DAY_END && k.stamp === stamp))
+    k = SOLD_LIST = {r: r, menu: MENU_ALL, dayEnd: DAY_END, stamp: stamp, days: null, list: EB.withPending(EB.orders(r, MENU_ALL, DAY_END), r && r.at)};
+  return k.list;
+}
+// What came in on each day (cash, Whish, not paid), worked out once for all days
+function salesDay(day) {
+  var list = salesOrders(), k = SOLD_LIST;
+  if (!k.days) {
+    k.days = {}; var by = {};
+    list.forEach(function (o) { [o.day, o.paidLater].forEach(function (d, i) { if (d && !(i && d === o.day)) (by[d] = by[d] || []).push(o) }) });
+    Object.keys(by).forEach(function (d) { k.days[d] = EB.report(by[d], d, d).summary });
+  }
+  return k.days[day] || EB.report([], day, day).summary;
+}
+// The newest sales from the sheet, one load at a time
+var salesP = null;
+function loadSales() {
+  return salesP || (salesP = EB.read('sales', {'Orders': 0, 'Order Items': 0}).then(function (r) { salesP = null; SALES = r; S.years = {}; S.months = {}; S.days = {}; S.all = {}; S.err = ''; return r },
+    function (e) { salesP = null; throw e }));
+}
 function fetchR(kind, key, from, to) {
   if (S[kind][key] || !(SALES || EB.cached('sales'))) return;
   S[kind][key] = EB.report(salesOrders(), from, to);
@@ -63,9 +87,7 @@ function showReport() {
   EB.read('sandouk', {'Sandouk': 0}).then(function (r) { BX.data = r; drawSales() }, function (e) { if (/Unknown tab/.test(e.message)) { BX.data = {Sandouk: null, at: 0}; drawSales() } });
   EB.read('purchases', {'Purchases': 0}).then(function (r) { EX.data = r; drawSales() }, function () {});
   if (!IN.data) EB.read('income', {'Income': 0}).then(function (r) { IN.data = r; drawSales() }, function () {});
-  EB.read('sales', {'Orders': 0, 'Order Items': 0}).then(function (r) {
-    SALES = r; S.years = {}; S.months = {}; S.days = {}; S.all = {}; S.err = ''; drawSales();
-  }, function (e) {
+  loadSales().then(function () { drawSales() }, function (e) {
     S.err = e.offline ? (EB.cached('sales') ? 'OFFLINE' : 'OFFLINE_EMPTY') : (e.message || String(e)); drawSales();
   });
 }
