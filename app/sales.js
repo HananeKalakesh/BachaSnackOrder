@@ -54,7 +54,7 @@ function fetchR(kind, key, from, to) {
 function showReport() {
   if (!SET.loaded) { $('#rep').innerHTML = '<p class="muted">' + bi('عم يحمّل…', 'Loading…') + '</p>'; return }
   S.years = {}; S.months = {}; S.days = {}; S.all = {}; S.err = ''; S.locked = false; S.rate = RATE;
-  if (SET.pin && pin() !== SET.pin && !(/^\d+$/.test(pin()) && Number(pin()) === Number(SET.pin))) {
+  if (!pinOk()) {
     S.locked = true; var had = pin(); setPin('');
     return pinScreen(had ? bi('الرمز غلط', 'Wrong PIN') : '');
   }

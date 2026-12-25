@@ -134,7 +134,7 @@ function handOwners(day) {
 
 function showSandouk() {
   if (!SET.loaded) { $('#box').innerHTML = '<p class="muted">' + bi('عم يحمّل…', 'Loading…') + '</p>'; return }
-  if (SET.pin && pin() !== SET.pin && !(/^\d+$/.test(pin()) && Number(pin()) === Number(SET.pin))) {
+  if (!pinOk()) {
     BX.locked = true; var had = pin(); setPin('');
     return pinScreen(had ? bi('الرمز غلط', 'Wrong PIN') : '', '#box', showSandouk, bi('اليوم', 'Tonight'));
   }

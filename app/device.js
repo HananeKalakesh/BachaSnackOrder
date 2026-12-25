@@ -14,7 +14,7 @@ function start() { loadMenu(); loadRecent().then(checkWeb, function () {}); if (
 /* ---------- who uses this device ---------- */
 // each user's tabs, in order; the first one opens
 var ROLES = {cashier: [['order', 'orders', 'owedt', 'avail'], 'الكاشير', 'Cashier', '🧾'], chef: [['rec', 'stock', 'exp'], 'الشيف', 'Chef', '👨‍🍳'],
-  marketing: [['market'], 'الماركتنغ', 'Marketing', '📣'], manage: [['box', 'report', 'exp', 'dash'], 'الإدارة', 'Management', '🔒'],
+  marketing: [['market'], 'الماركتنغ', 'Marketing', '📣'], manage: [['box', 'report', 'exp', 'dash'], 'الإدارة', 'Management', '💼'],
   developer: [['home', 'site'], 'المطوّر', 'Developer', '🛠']};
 function roleTabs() {
   var r = ROLES[ROLE], tabs = $('.tabs');
@@ -36,8 +36,8 @@ $('#who').addEventListener('click', function (e) {
   location.href = 'index.html?' + (b.dataset.role === 'manage' ? 'app=manage' : 'role=' + b.dataset.role) + demoQ('&');
 });
 $('#whoLang').addEventListener('click', function () { setLang(lang === 'en' ? 'ar' : 'en') });
-// Management: the PIN once each time the app opens (Settings tab), before anything shows
-function pinOk(p) { p = p == null ? pin() : p; return !SET.pin || p === SET.pin || (/^\d+$/.test(p) && p.length >= String(SET.pin).length && Number(p) === Number(SET.pin)) }
+// Developer: the PIN once each time the app opens (Settings tab), before anything shows. Management opens without it (owner's choice)
+function pinOk(p) { p = p == null ? pin() : p; return MANAGE || !SET.pin || p === SET.pin || (/^\d+$/.test(p) && p.length >= String(SET.pin).length && Number(p) === Number(SET.pin)) }
 // the right PIN opens as soon as it's typed, without tapping Open
 function autoOpen(inp, go) { inp.addEventListener('input', function () { if (SET.loaded && SET.pin && pinOk(inp.value)) go() }) }
 function gate(msg) {

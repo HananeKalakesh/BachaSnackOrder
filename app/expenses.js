@@ -69,7 +69,7 @@ function purchases() {
 function showExpenses() {
   if (!SET.loaded) { $('#exp').innerHTML = '<p class="muted">' + bi('عم يحمّل…', 'Loading…') + '</p>'; return }
   // the chef adds expenses without the PIN, and only sees the form and today's list
-  if (ROLE !== 'chef' && SET.pin && pin() !== SET.pin && !(/^\d+$/.test(pin()) && Number(pin()) === Number(SET.pin))) {
+  if (ROLE !== 'chef' && !pinOk()) {
     EX.locked = true; var had = pin(); setPin('');
     return pinScreen(had ? bi('الرمز غلط', 'Wrong PIN') : '', '#exp', showExpenses, bi('المصاريف', 'Expenses'));
   }

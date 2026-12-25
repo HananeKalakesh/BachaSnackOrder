@@ -102,8 +102,10 @@ function useMenu(r) {
   SET = EB.settings(r); SET.loaded = true; RATE = SET.rate; DAY_END = SET.dayEnd; S.rate = RATE;
   MENU_ALL = EB.menu(r); BUSY = EB.busy(r);
   CHOICE = {}; MENU_ALL.forEach(function (m) { if (CHOICE_OF[m.sauces]) CHOICE[m.name] = CHOICE_OF[m.sauces] }); if (typeof drawBusy === 'function') drawBusy(); if (typeof drawPrn === 'function') drawPrn();
-  // Sales and Expenses waited for the Settings (the PIN is there)
+  // the open screen waited for the Settings (the rate and the PIN are there)
   if (first && $('#reportView').style.display === 'block') showReport();
+  if (first && $('#boxView').style.display === 'block') showSandouk();
+  if (first && $('#dashView').style.display === 'block') showDash();
   if (first && $('#expView').style.display === 'block') showExpenses();
   if (first && $('#incView').style.display === 'block') showIncome();
   if (first && $('#overView').style.display === 'block') showOverview();

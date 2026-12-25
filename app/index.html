@@ -15,7 +15,7 @@
 <script>
 // One app, one link, four users: each iPad remembers who uses it (switched from the top bar).
 // cashier: new order, today's orders, not paid today · kitchen: the kitchen screen (kitchen.html) · chef: recipes, stock ·
-// marketing: photos, videos, stories, links · manage (PIN): overview, sales, not paid, expenses, income, costs · developer (PIN): the links, the
+// marketing: photos, videos, stories, links · manage: overview, sales, not paid, expenses, income, costs · developer (PIN): the links, the
 // website's hours. ?app=manage (manage.html) or ?role=… picks one.
 var ROLE = (function () {
   var q = location.search, r = /[?&]app=manage\b/.test(q) ? 'manage' : (q.match(/[?&]role=(cashier|kitchen|chef|marketing|manage|developer)\b/) || [])[1];
@@ -23,7 +23,7 @@ var ROLE = (function () {
   return /^(cashier|kitchen|chef|marketing|manage|developer)$/.test(r || '') ? r : '';
 })();
 if (ROLE === 'kitchen') location.replace('kitchen.html' + location.search.replace(/[?&]role=kitchen/, '').replace(/^&/, '?'));
-var MANAGE = ROLE === 'manage', LOCKED = MANAGE || ROLE === 'developer';   // LOCKED: asks for the PIN
+var MANAGE = ROLE === 'manage', LOCKED = ROLE === 'developer';   // LOCKED: asks for the PIN
 document.documentElement.setAttribute('data-role', ROLE || 'none');
 if (MANAGE) {
   document.documentElement.classList.add('manage');
@@ -34,7 +34,7 @@ if (MANAGE) {
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@87,900&family=Cairo:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=62">
+<link rel="stylesheet" href="app.css?v=63">
 </head>
 <body class="lang-ar">
 <div class="top">
@@ -97,13 +97,13 @@ if (MANAGE) {
       <button data-role="chef"><span class="wic">👨‍🍳</span><b><span class="ar">الشيف</span><span class="en">Chef</span></b><small><span class="ar">الوصفات ومخزون اليوم</span><span class="en">Recipes and today's stock</span></small></button>
       <button data-role="marketing"><span class="wic">📣</span><b><span class="ar">الماركتنغ</span><span class="en">Marketing</span></b><small><span class="ar">صور، فيديوهات، ستوريات، لوغو ومنيو</span><span class="en">Photos, videos, stories, logos, menus</span></small></button>
       <button data-role="kitchen"><span class="wic">🔥</span><b><span class="ar">المطبخ</span><span class="en">Kitchen</span></b><small><span class="ar">الطلبات اللي لازم تنعمل</span><span class="en">The orders to make</span></small></button>
-      <button data-role="manage"><span class="wic">🔒</span><b><span class="ar">الإدارة</span><span class="en">Management</span></b><small><span class="ar">المبيعات، ما دفعو، المصاريف، الدخل · بالرمز</span><span class="en">Sales, not paid, expenses, income · PIN</span></small></button>
+      <button data-role="manage"><span class="wic">💼</span><b><span class="ar">الإدارة</span><span class="en">Management</span></b><small><span class="ar">المبيعات، ما دفعو، المصاريف، الدخل</span><span class="en">Sales, not paid, expenses, income</span></small></button>
       <button data-role="developer"><span class="wic">🛠</span><b><span class="ar">المطوّر</span><span class="en">Developer</span></b><small><span class="ar">الروابط وأوقات الموقع · بالرمز</span><span class="en">Links and website hours · PIN</span></small></button>
     </div>
     <button class="langbtn wlang" id="whoLang" type="button"><span class="ar">English</span><span class="en">عربي</span></button>
   </div>
 </div>
-<!-- management: the PIN once each time the app opens -->
+<!-- developer: the PIN once each time the app opens -->
 <div id="gate" class="who" hidden><div class="whobox" id="gateBox"></div></div>
 <div class="sheet" id="sheet" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="shT">
   <h3 id="shT"></h3><p id="shH"></p><div class="chips" id="shC"></div>
@@ -124,24 +124,24 @@ if (MANAGE) {
 </div></div>
 <div class="toast" id="toast"></div>
 
-<script src="core.js?v=62"></script>
-<script src="order.js?v=62"></script>
-<script src="views.js?v=62"></script>
-<script src="sales.js?v=62"></script>
-<script src="dashboard.js?v=62"></script>
-<script src="unpaid.js?v=62"></script>
-<script src="device.js?v=62"></script>
-<script src="expenses.js?v=62"></script>
-<script src="recipes.js?v=62"></script>
-<script src="hub.js?v=62"></script>
-<script src="marketing.js?v=62"></script>
-<script src="stock.js?v=62"></script>
-<script src="printer.js?v=62"></script>
-<script src="cashier.js?v=62"></script>
-<script src="income.js?v=62"></script>
-<script src="sandouk.js?v=62"></script>
-<script src="adjust.js?v=62"></script>
-<script src="website.js?v=62"></script>
-<script src="overview.js?v=62"></script>
+<script src="core.js?v=63"></script>
+<script src="order.js?v=63"></script>
+<script src="views.js?v=63"></script>
+<script src="sales.js?v=63"></script>
+<script src="dashboard.js?v=63"></script>
+<script src="unpaid.js?v=63"></script>
+<script src="device.js?v=63"></script>
+<script src="expenses.js?v=63"></script>
+<script src="recipes.js?v=63"></script>
+<script src="hub.js?v=63"></script>
+<script src="marketing.js?v=63"></script>
+<script src="stock.js?v=63"></script>
+<script src="printer.js?v=63"></script>
+<script src="cashier.js?v=63"></script>
+<script src="income.js?v=63"></script>
+<script src="sandouk.js?v=63"></script>
+<script src="adjust.js?v=63"></script>
+<script src="website.js?v=63"></script>
+<script src="overview.js?v=63"></script>
 </body>
 </html>
