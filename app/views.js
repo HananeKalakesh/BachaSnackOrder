@@ -25,7 +25,7 @@ function showView(v) {
   $('#availView').style.display = v === 'avail' ? 'block' : 'none';
   if (v === 'orders') { drawOrders(); loadOrders() }
   if (v === 'owed') { drawOwed(); loadOwed() }
-  if (v === 'owedt') { drawOwedToday(); loadRecent().then(function () { TD.err = ''; drawOwedToday() }, function (e) { TD.err = e.offline ? 'OFFLINE' : (e.message || String(e)); drawOwedToday() }) }
+  if (v === 'owedt') { drawOwedToday(); loadRecent().then(function () { TD.err = ''; softDraw('#oweT', drawOwedToday) }, function (e) { TD.err = e.offline ? 'OFFLINE' : (e.message || String(e)); softDraw('#oweT', drawOwedToday) }) }
   if (v === 'report') showReport();
   if (v === 'over') showOverview();
   if (v === 'exp') showExpenses();

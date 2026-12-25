@@ -76,16 +76,16 @@ function showExpenses() {
   EX.locked = false;
   if (!EX.y) { var t = bizDate(); EX.y = t.getFullYear(); EX.m = t.getMonth() }
   drawExpenses();
-  EB.read('purchases', {'Purchases': 0}).then(function (r) { EX.data = r; EX.err = ''; drawExpenses() }, function (e) {
+  EB.read('purchases', {'Purchases': 0}).then(function (r) { EX.data = r; EX.err = ''; softDraw('#exp', drawExpenses) }, function (e) {
     // the sheet's script isn't updated yet: the purchases typed here wait on this iPad
     if (/Unknown tab/.test(e.message)) { EX.data = {Purchases: null, at: 0}; EX.err = 'SCRIPT' }
     else EX.err = e.offline ? 'OFFLINE' : (e.message || String(e));
-    drawExpenses();
+    softDraw('#exp', drawExpenses);
   });
   // sales for the profit, the same data as the Sales tab
-  loadSales().then(function () { drawExpenses() }, function () {});
+  loadSales().then(function () { softDraw('#exp', drawExpenses) }, function () {});
   // other income for the profit (Other income tab)
-  EB.read('income', {'Income': 0}).then(function (r) { IN.data = r; drawExpenses() }, function () {});
+  EB.read('income', {'Income': 0}).then(function (r) { IN.data = r; softDraw('#exp', drawExpenses) }, function () {});
 }
 
 // Totals for a list of purchases: running costs (taken off the profit), equipment (an investment, apart), by category and type
@@ -298,6 +298,7 @@ $('#exp').addEventListener('click', function (e) {
     if (catOf(EX.cat)[4] && !subOf(catOf(EX.cat), EX.sub)) return err('اختار شو بالزبط (' + catOf(EX.cat)[4].map(function (t) { return t[1] }).join('، ') + ')',
       'Choose which one (' + catOf(EX.cat)[4].map(function (t) { return t[0] }).join(', ') + ')');
     if (!(amount > 0)) return err('اكتب المبلغ', 'Enter the amount');
+    if (!askOdd(amount, EX.cur)) return;
     if (!/^\d{4}-\d\d-\d\d$/.test(day)) return err('اختار التاريخ', 'Choose the date');
     var p = {key: EX.edit ? EX.edit.key : 'px' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), day: day, cat: EX.cat, sub: catOf(EX.cat)[4] ? EX.sub : '', item: $('#xItem').value.trim(),
       amount: amount, cur: EX.cur, lbp: Math.round(EX.cur === '$' ? amount * RATE : amount), supplier: $('#xSupplier').value.trim()};
