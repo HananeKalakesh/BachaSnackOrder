@@ -12,6 +12,32 @@ var OFFER_WEEK = '2026-12-22';   // the Tuesday of the one week the offer runs; 
 function offerSince() { return Math.round((new Date(ymd(bizDate()) + 'T12:00Z') - new Date(OFFER_WEEK + 'T12:00Z')) / 864e5) }   // days since that Tuesday
 function offerDay() { return /[?&]offers\b/.test(location.search) || offerSince() >= 0 && offerSince() < 6 && OFFER_DAYS.indexOf(bizDate().getDay()) >= 0 }   // "?offers" in the link: any day, to preview them
 var PAY_AR = {Cash: 'كاش', Whish: 'ويش', Unpaid: 'ما دفع', Split: 'كاش + ويش', House: 'للبيت'};
+/* A list or a form is drawn again when new numbers arrive. What is being typed in it stays: keepTyped draws it and puts
+   back what was typed and the cursor; softDraw (new numbers, nobody tapped anything) waits until the typing is over, and
+   while a finger is on the screen (a button replaced under it lost the tap). */
+var TOUCHED = 0;
+document.addEventListener('pointerdown', function () { TOUCHED = Date.now() }, true);
+function typedKey(x) { return x.id + '|' + x.className + '|' + (x.dataset.st || x.dataset.k || '') }
+function keepTyped(sel, draw) {
+  var el = $(sel), was = {}, on = document.activeElement, focus = on && el.contains(on) && /^(INPUT|TEXTAREA)$/.test(on.tagName) ? typedKey(on) : '', from = null;
+  el.querySelectorAll('input,textarea').forEach(function (x) { if (x.value !== x.defaultValue) was[typedKey(x)] = x.value });
+  if (focus) try { from = on.selectionStart } catch (e) {}
+  draw();
+  el.querySelectorAll('input,textarea').forEach(function (x) {
+    var k = typedKey(x); if (was.hasOwnProperty(k)) { x.value = was[k]; if (x.id === 'discPaid') x.dispatchEvent(new Event('input', {bubbles: true})) }
+    if (k === focus) { x.focus(); if (from != null) try { x.setSelectionRange(from, from) } catch (e) {} }
+  });
+}
+var SOFT = {};
+function typingIn(sel) { var a = document.activeElement; return Date.now() - TOUCHED < 500 || !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && $(sel).contains(a)) }
+function softDraw(sel, draw) {
+  if (!typingIn(sel)) return keepTyped(sel, draw);
+  if (SOFT[sel]) return;   // already waiting
+  SOFT[sel] = setInterval(function () { if (typingIn(sel)) return; clearInterval(SOFT[sel]); SOFT[sel] = 0; if ($(sel).offsetParent) keepTyped(sel, draw) }, 700);
+}
+// An amount that is almost surely missing its zeros (600 for 600,000 L.L.), or L.L. typed as dollars
+function oddAmount(n, cur) { return cur === '$' ? n >= 5000 : n < 5000 }
+function askOdd(n, cur) { return !oddAmount(n, cur) || confirm(T('متأكد؟ المبلغ ' + fmt(n) + ' ' + cur, 'Are you sure? The amount is ' + fmt(n) + ' ' + cur)) }
 // Paid partly by Whish, the rest cash: asks the Whish part ($, or L.L. for a big number); null when cancelled or not a part
 function askSplit(o) {
   var a = prompt(T('قديش انْدفع ويش؟ الباقي كاش. (بالدولار، أو بالليرة)', 'How much was paid by Whish? The rest is cash. ($, or L.L.)') + '\n' + $usd(o.total) + ' · ' + ll(o.total));
@@ -63,7 +89,7 @@ EB.onError = function (change, e) {
   var f = change.effect || {};
   alert(T('الشيت ما قبل هالتغيير: ', 'The sheet refused this change: ') + (e.message || e) + (f.order ? '\n\n#' + f.order.num + ' · ' + f.order.text : ''));
 };
-EB.onChange = function () { showNet(); if ($('#ordersView').style.display === 'block') drawOrders(); if ($('#owedView').style.display === 'block') drawOwed(); if ($('#owedTView').style.display === 'block') drawOwedToday() };
+EB.onChange = function () { showNet(); if ($('#ordersView').style.display === 'block') softDraw('#ord', drawOrders); if ($('#owedView').style.display === 'block') softDraw('#owe', drawOwed); if ($('#owedTView').style.display === 'block') softDraw('#oweT', drawOwedToday) };
 
 /* ---------- menu ---------- */
 // Four fixed columns: sides with sauces and drinks under them, meals, family meals and burgers, sandwiches.
@@ -99,6 +125,20 @@ function loadMenu() {
     if (!MENU.length) $('#grid').innerHTML = '<div class="err" style="padding:20px">' + bi('ما قدرنا نحمّل المنيو. تأكد من الإنترنت وجرّب مرة تانية.', 'Could not load the menu. Check the internet and reload.') + '<br><small>' + esc(e.message || e) + '</small></div>';
   });
 }
+// A tablet stays open for days: every 5 minutes (and when it is opened again) the newest prices, sold-out items and dollar
+// rate, never in the middle of an order
+var MENU_READ = Date.now();
+function refreshMenu() {
+  var busy = function () { return Object.keys(cart).length || EDIT || picking || OPEN_ON };
+  if (!MENU.length || !EB.key() || document.hidden || busy()) return;
+  MENU_READ = Date.now();
+  EB.read('menu', {'Menu': 0, 'Settings': 0, 'Status': 0}).then(function (r) {
+    if (busy()) return;   // an order was started while it loaded: next time
+    useMenu(r); if ($('#availView').style.display === 'block') drawAvail();
+  }, function () {});
+}
+setInterval(refreshMenu, 5 * 60000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - MENU_READ > 60000) refreshMenu() });
 function useMenu(r) {
   var first = !SET.loaded;
   SET = EB.settings(r); SET.loaded = true; RATE = SET.rate; DAY_END = SET.dayEnd; S.rate = RATE;
@@ -148,7 +188,7 @@ function knownOrders() {
 function nextNum(day) { var n = 0; knownOrders().forEach(function (o) { if (o.day === day && o.num > n) n = o.num }); return n + 1 }
 /* The cart is {key: qty}; the key is the item's index in MENU, plus "|sauce+sauce" when sauces were chosen */
 function lineOf(k) {
-  if (CUSTOM[k]) return {i: -1, it: CUSTOM[k], sauces: CUSTOM[k].note ? ['✎ ' + CUSTOM[k].note] : []};
+  if (CUSTOM[k]) return {i: -1, it: CUSTOM[k], sauces: CUSTOM[k].sauces || (CUSTOM[k].note ? ['✎ ' + CUSTOM[k].note] : [])};
   var p = String(k).split('|'); return {i: +p[0], it: MENU[+p[0]], sauces: p[1] ? p[1].split('+') : []};
 }
 // The ticket lines in order. A paid change (Bread Change, Extra Mozzarella Patty) goes right under the item it was
@@ -283,6 +323,8 @@ $('#opOk').addEventListener('click', function () {
   var price = OPEN_ON.cur === '$' ? Math.round(n * RATE) : Math.round(n);
   if (k === 'oth' && !name) return $('#opErr').innerHTML = bi('اكتب شو الصنف', 'Type what it is');
   if (!(price > 0)) return $('#opErr').innerHTML = bi('اكتب السعر', 'Type the price');
+  if (OPEN_ON.cur !== '$' && oddAmount(n, OPEN_ON.cur)) return $('#opErr').innerHTML = bi('ناقص أصفار؟ اكتب السعر كامل، مثلاً 600000', 'Missing zeros? Type the full price, e.g. 600000');
+  if (OPEN_ON.cur === '$' && n >= 1000) return $('#opErr').innerHTML = bi('هيدا بالدولار؟ إذا بالليرة دق L.L.', 'Is this in dollars? For Lebanese pounds tap L.L.');
   var key = 'c' + (++customN);
   CUSTOM[key] = k === 'mar' ? {name: OPEN.mar.name, ar: OPEN.mar.ar, cat: OPEN.mar.cat, price: price, usd: OPEN_ON.cur === '$' ? n : 0, note: name, kind: k}
     : {name: name, ar: name, cat: OPEN.oth.cat, price: price, usd: OPEN_ON.cur === '$' ? n : 0, note: '', kind: k};
@@ -357,7 +399,7 @@ function updateSave() {
 /* ---------- changing a saved order: it opens here, on the order screen ---------- */
 var EDIT = null;  // {day, num} while a saved order is open for changes
 function editOrder(o, back) {   // back: the screen to return to (Today's orders, or Sales in Management)
-  cart = {}; CUSTOM = {}; var gone = [];
+  cart = {}; CUSTOM = {};
   o.items.forEach(function (x) {
     var i = -1; MENU.forEach(function (it, k) { if (it.name === x.name) i = k });
     if (i < 0 && OPEN_CAT[x.cat]) {
@@ -365,7 +407,12 @@ function editOrder(o, back) {   // back: the screen to return to (Today's orders
       CUSTOM[ck] = {name: x.name, ar: x.cat === 'Other' ? x.name : OPEN.mar.ar, cat: x.cat, price: x.price, note: note, kind: OPEN_CAT[x.cat]};
       return cart[ck] = x.qty;
     }
-    if (i < 0) return gone.push(x.name);
+    // sold at another price than today's, or not on the menu any more: the line stays as it was sold
+    if (i < 0 || MENU[i].price !== x.price) {
+      var ok = 'c' + (++customN);
+      CUSTOM[ok] = {name: x.name, ar: x.ar || x.name, cat: x.cat, station: x.station, price: x.price, sauces: x.sauces};
+      return cart[ok] = x.qty;
+    }
     var key = String(i) + (x.sauces.length ? '|' + x.sauces.join('+') : '');
     cart[key] = (cart[key] || 0) + x.qty;
   });
@@ -373,7 +420,6 @@ function editOrder(o, back) {   // back: the screen to return to (Today's orders
   $('#note').value = o.note || ''; $('#cname').value = o.name || ''; setKind(o.type || ''); setMethod(o.payment);
   showView('order'); renderGrid(); renderCart();
   if (EB.short(o)) alert(T('أصناف هالطلب ما حمّلت كلها. الغي وجرّب بعد شوي، أو زيدها من جديد: ', 'Not all of this order\'s items loaded. Cancel and try again in a moment, or add them again: ') + o.text);
-  if (gone.length) alert(T('هالأصناف مش عالمنيو هلّق، رح تنشال إذا حفظت: ', 'These items are no longer on the menu and will be removed if you save: ') + gone.join(', '));
 }
 $('#editCancel').addEventListener('click', function () { var to = EDIT ? EDIT.back : 'orders'; EDIT = null; resetOrder(); showView(to) });
 
@@ -392,6 +438,9 @@ $('#save').addEventListener('click', function () {
   var items = cartItems(), t = total(), o;
   if (EDIT) {
     o = JSON.parse(JSON.stringify(EDIT.order));
+    // it may have been paid, on this device or another, while it was open here
+    var known = (EDIT.back === 'report' ? salesOrders() : knownOrders()).filter(function (x) { return x.key === o.key })[0];
+    if (known) { method = known.payment; ['paidUsd', 'paidLater', 'whish', 'disc', 'discWhy', 'done', 'ready'].forEach(function (k) { o[k] = known[k] }) }
     // the kitchen keeps what it already had: each line's sent quantity carries over, anything more waits to be sent
     var had = {};
     (EDIT.order.items || []).forEach(function (x) { var k = x.name + '|' + x.sauces.join('+'); had[k] = (had[k] || 0) + (x.sentQty == null ? x.qty : x.sentQty) });

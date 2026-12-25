@@ -30,14 +30,14 @@ function showIncome() {
   }
   IN.locked = false;
   drawIncome();
-  EB.read('income', {'Income': 0}).then(function (r) { IN.data = r; IN.err = ''; drawIncome() }, function (e) {
+  EB.read('income', {'Income': 0}).then(function (r) { IN.data = r; IN.err = ''; softDraw('#inc', drawIncome) }, function (e) {
     if (/Unknown tab/.test(e.message)) { IN.data = {Income: null, at: 0}; IN.err = 'SCRIPT' }
     else IN.err = e.offline ? 'OFFLINE' : (e.message || String(e));
-    drawIncome();
+    softDraw('#inc', drawIncome);
   });
   // sales and expenses for the balance
-  loadSales().then(function () { drawIncome() }, function () {});
-  EB.read('purchases', {'Purchases': 0}).then(function (r) { EX.data = r; drawIncome() }, function () {});
+  loadSales().then(function () { softDraw('#inc', drawIncome) }, function () {});
+  EB.read('purchases', {'Purchases': 0}).then(function (r) { EX.data = r; softDraw('#inc', drawIncome) }, function () {});
 }
 
 function incNote() {
@@ -95,6 +95,7 @@ $('#inc').addEventListener('click', function (e) {
     var amount = Number($('#nAmount').value), day = $('#nDate').value, err = function (ar, en) { $('#nErr').innerHTML = bi(ar, en) };
     if (!IN.src) return err('اختار النوع', 'Choose what kind of income');
     if (!(amount > 0)) return err('اكتب المبلغ', 'Enter the amount');
+    if (!askOdd(amount, IN.cur)) return;
     if (!/^\d{4}-\d\d-\d\d$/.test(day)) return err('اختار التاريخ', 'Choose the date');
     var x = {key: 'ix' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), day: day, src: IN.src, note: $('#nNote').value.trim(),
       amount: amount, cur: IN.cur, lbp: Math.round(IN.cur === '$' ? amount * RATE : amount)};

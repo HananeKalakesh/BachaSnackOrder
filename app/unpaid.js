@@ -1,21 +1,22 @@
 /* ---------- today's orders: every order today, oldest first, done ones at the bottom ---------- */
 var TD = {list: [], loaded: false, err: ''};
 function loadOrders() {
-  loadRecent().then(function () { TD.err = ''; drawOrders() }, function (e) {
-    TD.err = e.offline ? 'OFFLINE' : (e.message || String(e)); drawOrders();
+  loadRecent().then(function () { TD.err = ''; softDraw('#ord', drawOrders) }, function (e) {
+    TD.err = e.offline ? 'OFFLINE' : (e.message || String(e)); softDraw('#ord', drawOrders);
   });
 }
 /* ---------- Not paid: orders picked up or delivered without paying, today's apart from earlier days' ---------- */
-var OWED = null, OWED_ERR = '';
+var OWED_ERR = '';   // the orders are the ones Sales loads (loadSales): every order used to be loaded and kept twice
+try { localStorage.removeItem('eb-read-owed') } catch (e) {}   // the second copy, not used any more: frees the storage
 function loadOwed() {
-  EB.read('owed', {'Orders': 0}).then(function (r) { OWED = r; OWED_ERR = ''; drawOwed() }, function (e) {
-    OWED_ERR = e.offline ? 'OFFLINE' : (e.message || String(e)); drawOwed();
+  loadSales().then(function () { OWED_ERR = ''; softDraw('#owe', drawOwed) }, function (e) {
+    OWED_ERR = e.offline ? 'OFFLINE' : (e.message || String(e)); softDraw('#owe', drawOwed);
   });
 }
 function owedOrders() {
-  var r = OWED || EB.cached('owed');
-  if (!r) return null;
-  return EB.withPending(EB.orders(r, MENU_ALL, DAY_END), r.at).filter(function (o) { return o.live && o.payment === 'Unpaid' && (o.done || o.day < EB.bizDay(DAY_END)) }).sort(function (a, b) { return a.at - b.at });
+  var all = salesOrders();
+  if (!(SALES || SAVED_SALES)) return null;
+  return all.filter(function (o) { return o.live && o.payment === 'Unpaid' && (o.done || o.day < EB.bizDay(DAY_END)) }).sort(function (a, b) { return a.at - b.at });
 }
 // everything the same customer owes (same phone, or same name when there's no phone), oldest first
 function sameCustomer(o, list) {
@@ -28,8 +29,8 @@ function owedCard(o, today) {
     '<div class="obody">' + who(o) + '<div class="oitems"><span>' + bi(itemsAr(o.text), o.text) + '</span></div>' + (o.note ? '<div class="onote">' + esc(o.note) + '</div>' : '') + '</div>' +
     '<div class="oside">' + amount(o.total) + '</div>' +
     '<div class="oacts"><button class="readyb" data-remind="' + esc(o.key) + '">📲 ' + bi('ذكّرو بالدفع', 'Payment reminder') + '</button>' +
-      (OWED_DISC === o.key ? '<div class="discbox"><b>🏷️ ' + bi('خصم', 'Discount') + '</b><input class="odPaid" inputmode="decimal" placeholder="' + esc(T('قدّيش دفعو؟ ($ أو ليرة) أو خصم متل 10%', 'How much did they pay? ($ or L.L.) or a discount like 10%')) + '">' +
-        '<input class="odWhy" maxlength="40" placeholder="' + esc(T('ليش؟ (عيلة، صاحب…) اختياري', 'Why? (family, friend…) optional')) + '"><small class="muted">' + bi('بعدين دق دفع كاش أو ويش', 'then tap Paid cash or Paid Whish') + '</small></div>'
+      (OWED_DISC === o.key ? '<div class="discbox"><b>🏷️ ' + bi('خصم', 'Discount') + '</b><input class="odPaid" data-k="' + esc(o.key) + '" inputmode="decimal" placeholder="' + esc(T('قدّيش دفعو؟ ($ أو ليرة) أو خصم متل 10%', 'How much did they pay? ($ or L.L.) or a discount like 10%')) + '">' +
+        '<input class="odWhy" data-k="' + esc(o.key) + '" maxlength="40" placeholder="' + esc(T('ليش؟ (عيلة، صاحب…) اختياري', 'Why? (family, friend…) optional')) + '"><small class="muted">' + bi('بعدين دق دفع كاش أو ويش', 'then tap Paid cash or Paid Whish') + '</small></div>'
         : '<button class="splitl" data-paid="' + esc(o.key) + '" data-odisc="1">🏷️ ' + bi('في خصم', 'There\'s a discount') + '</button>') +
       '<button class="payb cash" data-paid="' + esc(o.key) + '" data-how="Cash">' + bi('دفع كاش', 'Paid cash') + '</button>' +
       '<button class="payb whish" data-paid="' + esc(o.key) + '" data-how="Whish">' + bi('دفع ويش', 'Paid Whish') + '</button>' +
@@ -351,10 +352,12 @@ function checkWeb() {
 }
 // Screen off or the app in the background: no refreshing (it only slowed the tablet); back on, it refreshes at once
 function poll() {
-  if (document.hidden || EB.pending().length || !EB.key() || ROLE !== 'cashier') return;
-  loadRecent().then(function () { checkWeb(); if ($('#ordersView').style.display === 'block') drawOrders() }, function () {});
+  // a change just made goes first; one that is stuck must not hide new website orders
+  var q = EB.pending();
+  if (document.hidden || q.length && Date.now() - q[0].at < 20000 || !EB.key() || ROLE !== 'cashier') return;
+  loadRecent().then(function () { checkWeb(); if ($('#ordersView').style.display === 'block') softDraw('#ord', drawOrders) }, function () {});
 }
 setInterval(poll, 15000);
-setInterval(function () { if (!document.hidden && $('#ordersView').style.display === 'block' && TD.loaded) drawOrders() }, 30000);
+setInterval(function () { if (!document.hidden && $('#ordersView').style.display === 'block' && TD.loaded) softDraw('#ord', drawOrders) }, 30000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden) { EB.flush(); poll() } });
 

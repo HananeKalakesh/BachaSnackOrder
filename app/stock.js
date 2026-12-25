@@ -74,8 +74,9 @@ function drawLowBar() { var el = $('#lowbar'); if (el) el.innerHTML = lowBar() }
 /* ---------- the chef's screen ---------- */
 function showStock() {
   drawStock();
-  stockLoad(drawStock);
-  loadRecent().then(drawStock, function () {});
+  var soft = function () { softDraw('#stock', drawStock) };
+  stockLoad(soft);
+  loadRecent().then(soft, function () {});
 }
 function drawStock() {
   var day = EB.bizDay(DAY_END), m = stockModel(day);

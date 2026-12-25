@@ -285,14 +285,19 @@ var EB = (function () {
   // Apply them to a list of orders (applying a change the list already has does nothing, so the order doesn't matter)
   // kind keeps lists apart: orders have none, purchases are 'purchase'
   EB.withPending = function (list, readAt, kind) {
+    var at = null;   // where each one is in the list, found once instead of on every change
+    var place = function (key) {
+      if (!at) { at = {}; list.forEach(function (o, k) { at[o.key] = k; if (!kind) at[o.day + '#' + o.num] = k }) }   // the second: changes kept from before orders were known by their Ref
+      return at.hasOwnProperty(key) ? at[key] : -1;
+    };
     changes(readAt).forEach(function (c) {
-      var f = c.effect || {}, i = -1;
-      if ((f.kind || '') !== (kind || '')) return;
-      list.forEach(function (o, k) { if (o.key === f.key || f.key === o.day + '#' + o.num && f.key.indexOf('#') > 0) i = k });   // the second: changes kept from before orders were known by their Ref
-      if (f.t === 'save' && i < 0) list.push(JSON.parse(JSON.stringify(f.order)));
+      var f = c.effect || {}, i;
+      if ((f.kind || '') !== (kind || '') || !f.key) return;
+      i = place(f.key);
+      if (f.t === 'save' && i < 0) { list.push(JSON.parse(JSON.stringify(f.order))); at = null }
       if (f.t === 'edit' && i >= 0) { var done = list[i].done, ready = list[i].ready; list[i] = JSON.parse(JSON.stringify(f.order)); list[i].done = done; list[i].ready = ready }
       if (f.t === 'done' && i >= 0) list[i].done = f.done;
-      if (f.t === 'delete' && i >= 0) list.splice(i, 1);
+      if (f.t === 'delete' && i >= 0) { list.splice(i, 1); at = null }
       if (f.t === 'paid' && i >= 0) { list[i].payment = f.payment; list[i].received = f.payment === 'House' || f.payment === 'Unpaid' ? 0 : list[i].total - (f.disc || 0); list[i].paidLater = f.later || ''; list[i].whish = f.whish || 0; list[i].disc = f.disc || 0; list[i].discWhy = f.why || '' }
       if (f.t === 'status' && i >= 0) list[i].status = f.status;
       if (f.t === 'ready' && i >= 0) list[i].ready = f.ready;
@@ -345,13 +350,18 @@ var EB = (function () {
     EB.send([{op: 'append', tab: 'Orders', rows: [row], unique: 'Ref', number: true}, {op: 'append', tab: 'Order Items', rows: itemRows(o), unique: 'Ref', number: true}],
       {t: 'save', key: o.key, order: o});
   };
+  // An order's items, note or name changed. How it was paid is never sent from here (only EB.paid does that): this device's
+  // copy can be older than a payment made on another one, and used to undo it. The money follows the new total.
   EB.update = function (o) {
+    var nopay = o.payment === 'Unpaid' || o.payment === 'House', cells = orderCells(o);
+    o.received = nopay ? 0 : Math.max(0, o.total - (o.disc || 0));
+    delete cells['Payment']; if (nopay) { delete cells['Paid ($)']; delete cells['Paid (L.L.)'] }
     // its items didn't all load here: change the order's row only, never replace the items the sheet has
     if (EB.short(o)) {
-      var cells = orderCells(o); delete cells['Item count'];
+      delete cells['Item count'];
       return EB.send([{op: 'update', tab: 'Orders', where: where(o), set: cells}], {t: 'edit', key: o.key, order: o});
     }
-    EB.send([{op: 'update', tab: 'Orders', where: where(o), set: orderCells(o)}, {op: 'remove', tab: 'Order Items', where: where(o)},
+    EB.send([{op: 'update', tab: 'Orders', where: where(o), set: cells}, {op: 'remove', tab: 'Order Items', where: where(o)},
       {op: 'append', tab: 'Order Items', rows: itemRows(o), needs: {tab: 'Orders', where: where(o)}}], {t: 'edit', key: o.key, order: o});
   };
   // Send to the kitchen: the whole order, or the lines added since; it then shows on the kitchen screen
@@ -364,7 +374,14 @@ var EB = (function () {
     var x = JSON.parse(JSON.stringify(o));
     x.sent = x.sent && x.sent !== '-' ? x.sent : at;
     x.items.forEach(function (it) { it.sentQty = it.qty });
-    EB.update(x);
+    // only what the kitchen has: the items are written again when they are still the ones printed here, never the payment,
+    // the note or the total, which another device may have changed since
+    var ops = [{op: 'update', tab: 'Orders', where: where(x), set: {'Kitchen sent': "'" + x.sent}}];
+    if (!EB.short(x)) {
+      var same = where(x); same['Items'] = x.text; same = {tab: 'Orders', where: same};
+      ops.push({op: 'remove', tab: 'Order Items', where: where(x), needs: same}, {op: 'append', tab: 'Order Items', rows: itemRows(x), needs: same});
+    }
+    EB.send(ops, {t: 'edit', key: x.key, order: x});
     return x;
   };
   // the lines (and extra quantities) the kitchen doesn't have yet
