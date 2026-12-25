@@ -85,14 +85,15 @@ function diffLine(d) {
 /* The money with the resto: every night 30% of the count goes to the owners and the rest stays with the resto (the
    chef pays the expenses from it); the drawer starts from zero the next day. So: all income + each past day's money (the
    count when there is one, else the orders' sales) − every purchase (the owners' share and equipment included).
-   Today's money is still in the drawer: it joins only once tonight's count is saved (see drawerToday). Null until
-   everything loads. */
+   Today's money is still in the drawer: it joins only once tonight's count is saved (see drawerToday). A past night that
+   was never counted has no owners' line, so their 30% is held back here: it isn't the resto's. Null until everything loads. */
+function restoPart(v) { return v - Math.round(v * OWNERS_PCT / 100) }   // what is left after the owners' share
 function chefBalance() {
   var buys = purchases(), inc = incomes();
   if (!buys || !inc || !(SALES || EB.cached('sales'))) return null;
-  var today = ymd(bizDate()), counted = {}; (boxes() || []).forEach(function (x) { counted[x.day] = x.total });
+  var today = ymd(bizDate()), own = {}, counted = {}; buys.forEach(function (p) { if (p.cat === 'Owners') own[p.day] = 1 }); (boxes() || []).forEach(function (x) { counted[x.day] = x.total });
   var money = 0;
-  EB.report(salesOrders(), '2000-01-01', today).days.forEach(function (d) { if (!(d.date in counted) && d.date !== today) money += d.sales });
+  EB.report(salesOrders(), '2000-01-01', today).days.forEach(function (d) { if (!(d.date in counted) && d.date !== today) money += own[d.date] ? d.sales : restoPart(d.sales) });
   Object.keys(counted).forEach(function (d) { money += counted[d] });
   return inc.reduce(function (a, x) { return a + x.lbp }, 0) + money - buys.reduce(function (a, p) { return a + p.lbp }, 0);
 }
@@ -111,23 +112,24 @@ function restoCard() {
   var fresh = freshLine();
   if (bal == null || !d) return h + '<b class="usd">…</b></div>' + fresh + '</div>';
   var today = d.counted ? 0 : d.sales, own = Math.round(today * OWNERS_PCT / 100);
-  h += '<b class="usd num">' + $usd(bal + today) + '</b><small class="ll num">' + ll(bal + today) + '</small>' +
+  // the owners' 30% of today is never in the resto's number
+  h += '<b class="usd num">' + $usd(bal + today - own) + '</b><small class="ll num">' + ll(bal + today - own) + '</small>' +
     '<div class="req">' + bi('آخر عدّ ', 'Last count ') + '<b class="num">' + $usd(bal) + '</b>' +
-    (d.counted ? ' · ✓ ' + bi('اليوم انعدّ', 'today is counted') : ' + ' + bi('اليوم ', 'today ') + '<b class="num">' + $usd(today) + '</b>') + '</div></div>';
+    (d.counted ? ' · ✓ ' + bi('اليوم انعدّ', 'today is counted') : ' + ' + bi('اليوم بلا حصة الأصحاب ', 'today without the owners\' share ') + '<b class="num">' + $usd(today - own) + '</b>') + '</div></div>';
   var chip = function (icon, ar, en, v, cls) { return '<div class="rchip' + (cls ? ' ' + cls : '') + '"><small>' + icon + ' ' + bi(ar, en) + '</small><b class="num">' + $usd(v) + '</b><small class="ll num">' + ll(v) + '</small></div>' };
   if (!d.counted) {
     h += '<h4 class="rh">' + bi('اليوم بالجارور', 'Today in the drawer') + '</h4><div class="rchips">' + chip('💵', 'كاش', 'Cash', d.cash) + chip('📱', 'ويش', 'Whish', d.whish) +
       chip('⏳', 'مش مدفوع' + (d.unpaidN ? ' (' + d.unpaidN + ')' : ''), 'Not paid' + (d.unpaidN ? ' (' + d.unpaidN + ')' : ''), d.unpaid, d.unpaid ? 'owe' : '') + '</div>';
     if (today) h += '<h4 class="rh">' + bi('بعد عدّ الليلة (حسب الطلبات)', 'After tonight\'s count (from the orders)') + '</h4><div class="rafter">' +
       '<div><small>💰 ' + bi('للأصحاب ' + OWNERS_PCT + '٪', 'Owners ' + OWNERS_PCT + '%') + '</small><b class="num">' + $usd(own) + '</b></div>' +
-      '<div class="keep"><small>🏪 ' + bi('بيبقى مع المطعم', 'The resto keeps') + '</small><b class="num">' + $usd(bal + today - own) + '</b></div></div>';
+      '<div class="keep"><small>🏪 ' + bi('للمطعم من اليوم', 'To the resto from today') + '</small><b class="num">' + $usd(today - own) + '</b></div></div>';
   } else {
     var tc = (boxes() || []).filter(function (x) { return x.day === ymd(bizDate()) })[0], td = tc && boxDiff(tc);
     if (tc) h += '<h4 class="rh">📦 ' + bi('عدّ الليلة', 'Tonight\'s count') + '</h4><div class="rchips">' + chip('📦', 'المعدود', 'Counted', tc.total) +
       chip('💰', 'للأصحاب ' + OWNERS_PCT + '٪', 'Owners ' + OWNERS_PCT + '%', tc.owners) + chip('🏪', 'للمطعم', 'To the resto', tc.left, 'keep') + '</div>' +
       (td ? '<p class="note2 rdiff">' + diffLine(td) + '</p>' : '');
   }
-  return h + '<p class="muted note2">' + bi('كل الدخل والصناديق المعدودة ناقص كل المصاريف وربح الأصحاب، ومبيعات اليوم اللي لسا ما انعدّت. المش مدفوع مش محسوب.', 'All income and counted cash boxes minus every expense and the owners\' share, plus today\'s sales not counted yet. Not paid isn\'t included.') + '</p>' + fresh + '</div>';
+  return h + '<p class="muted note2">' + bi('كل الدخل والصناديق المعدودة ناقص كل المصاريف وربح الأصحاب، وزايد حصة المطعم (70٪) من مبيعات اليوم. المش مدفوع مش محسوب. مصاريف اليوم بتنقص بس تنكتب.', 'All income and counted cash boxes minus every expense and the owners\' share, plus the resto\'s 70% of today\'s sales. Not paid isn\'t included. Today\'s expenses come off once they are entered.') + '</p>' + fresh + '</div>';
 }
 function handOwners(day) {
   return (purchases() || []).filter(function (p) { return p.cat === 'Owners' && p.day === day && p.key.indexOf('own-') !== 0 });
