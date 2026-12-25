@@ -58,6 +58,9 @@ const CONFIG = {
   // Offers (Menu tab category "Offers") are on sale only on these days (Beirut business day: 0=Sun … 6=Sat);
   // the other days the Offers section, its pill and its banner are hidden
   offerDays: [2, 3, 4],          // Tuesday, Wednesday, Thursday (owner, 2 Nov 2026)
+  // An offer runs for one week only and never comes back by itself (owner, 25 Dec 2026). For a new one, only when the
+  // owner asks: put that week's Tuesday here and in OFFER_WEEK (app/order.js), and tick its rows in the Menu tab.
+  offerWeek: '2026-12-22',
   cartHours: 24,                 // a saved cart is kept for this many hours
   usdRate: 89500                 // L.L. per $1, used for items priced in $ (e.g. '$15')
 };
