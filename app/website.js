@@ -29,7 +29,7 @@ function clockAr(m) { var h = Math.floor(m / 60) % 24, mm = m % 60; return (h % 
 
 function showWebsite() {
   if (!SET.loaded) { $('#site').innerHTML = '<p class="muted">' + bi('عم يحمّل…', 'Loading…') + '</p>'; return }
-  if (SET.pin && !pinOk()) {
+  if (!pinOk()) {
     WS.locked = true; var had = pin(); setPin('');
     return pinScreen(had ? bi('الرمز غلط', 'Wrong PIN') : '', '#site', showWebsite, bi('الموقع', 'Website'));
   }

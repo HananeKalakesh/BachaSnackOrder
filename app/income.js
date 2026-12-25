@@ -24,7 +24,7 @@ function incomeIn(from, to) {
 
 function showIncome() {
   if (!SET.loaded) { $('#inc').innerHTML = '<p class="muted">' + bi('عم يحمّل…', 'Loading…') + '</p>'; return }
-  if (SET.pin && pin() !== SET.pin && !(/^\d+$/.test(pin()) && Number(pin()) === Number(SET.pin))) {
+  if (!pinOk()) {
     IN.locked = true; var had = pin(); setPin('');
     return pinScreen(had ? bi('الرمز غلط', 'Wrong PIN') : '', '#inc', showIncome, bi('دخل تاني', 'Other income'));
   }

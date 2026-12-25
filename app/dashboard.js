@@ -2,7 +2,7 @@
 var DS = {locked: false};
 function showDash() {
   if (!SET.loaded) { $('#dash').innerHTML = '<p class="muted">' + bi('عم يحمّل…', 'Loading…') + '</p>'; return }
-  if (SET.pin && pin() !== SET.pin && !(/^\d+$/.test(pin()) && Number(pin()) === Number(SET.pin))) {
+  if (!pinOk()) {
     DS.locked = true; var had = pin(); setPin('');
     return pinScreen(had ? bi('الرمز غلط', 'Wrong PIN') : '', '#dash', showDash, bi('الملخّص', 'Dashboard'));
   }

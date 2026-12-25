@@ -7,7 +7,7 @@ var COSTING_URL = 'https://docs.google.com/spreadsheets/d/1xIpuEHK0kfOqg6WFGBV-S
 
 function showOverview() {
   if (!SET.loaded) { $('#ovr').innerHTML = '<p class="muted">' + bi('عم يحمّل…', 'Loading…') + '</p>'; return }
-  if (SET.pin && !pinOk()) {
+  if (!pinOk()) {
     OV.locked = true; var had = pin(); setPin('');
     return pinScreen(had ? bi('الرمز غلط', 'Wrong PIN') : '', '#ovr', showOverview, bi('نظرة عامة', 'Overview'));
   }
