@@ -8,7 +8,9 @@ var CAT_AR = {'All': 'الكل', 'Fries': 'بطاطا', 'Appetizers': 'مقبل�
   'Chicken Burgers': 'برغر دجاج', 'Beef Burgers': 'برغر لحمة', 'Sauces & Extras': 'صوصات', 'Extras': 'إضافات', 'Drinks': 'مشروبات', 'Offers': 'العروض'};
 // Offers (Menu category "Offers") are sold only on these days of the business day (0=Sun … 6=Sat), like the website
 var OFFER_DAYS = [2, 3, 4];   // Tuesday, Wednesday, Thursday (owner, 2 Nov 2026)
-function offerDay() { return /[?&]offers\b/.test(location.search) || OFFER_DAYS.indexOf(bizDate().getDay()) >= 0 }   // "?offers" in the link: any day, to preview them
+var OFFER_WEEK = '2026-12-22';   // the Tuesday of the one week the offer runs; the same as offerWeek in site/config.js, which says how to start a new one
+function offerSince() { return Math.round((new Date(ymd(bizDate()) + 'T12:00Z') - new Date(OFFER_WEEK + 'T12:00Z')) / 864e5) }   // days since that Tuesday
+function offerDay() { return /[?&]offers\b/.test(location.search) || offerSince() >= 0 && offerSince() < 6 && OFFER_DAYS.indexOf(bizDate().getDay()) >= 0 }   // "?offers" in the link: any day, to preview them
 var PAY_AR = {Cash: 'كاش', Whish: 'ويش', Unpaid: 'ما دفع', Split: 'كاش + ويش', House: 'للبيت'};
 // Paid partly by Whish, the rest cash: asks the Whish part ($, or L.L. for a big number); null when cancelled or not a part
 function askSplit(o) {
@@ -175,7 +177,7 @@ function section(c) {
     var q = qtyOf(i), off = c === 'Offers' && !offerDay();   // an offer on another day: greyed, says its days
     h += '<button class="tile' + (q ? ' has' : '') + (it.soldOut || off ? ' out' : '') + '" data-i="' + i + '">' + (q ? '<span class="q">' + q + '</span>' : '') +
       '<b>' + bi(trim(it.ar || it.name, c, 0), trim(it.name, c, 1)) + '</b>' +
-      (it.soldOut ? '<span class="gone">' + bi('نفد', 'Sold out') + '</span>' : off ? '<span class="gone">' + bi('تلاتا – خميس', 'Tue – Thu') + '</span>' : '<span class="pr num">' + (it.usd ? '$' + usdTxt(it.usd) : short(it.price)) + '</span>') + '</button>';
+      (it.soldOut ? '<span class="gone">' + bi('نفد', 'Sold out') + '</span>' : off ? '<span class="gone">' + (offerSince() >= 3 ? bi('خلص العرض', 'Offer over') : bi('تلاتا – خميس', 'Tue – Thu')) + '</span>' : '<span class="pr num">' + (it.usd ? '$' + usdTxt(it.usd) : short(it.price)) + '</span>') + '</button>';
   });
   return h + '</div></div>';
 }
@@ -215,6 +217,7 @@ $('#grid').addEventListener('click', function (e) {
   if (b.dataset.open) return askOpen(b.dataset.open);
   var i = +b.dataset.i, it = MENU[i];
   if (it.soldOut) return toast('نفد ' + esc(it.ar || it.name), it.name + ' is sold out');
+  if (it.cat === 'Offers' && !offerDay() && offerSince() >= 3) return toast('العرض خلص', 'This offer is over');
   if (it.cat === 'Offers' && !offerDay()) return toast('العرض بس التلاتا والأربعا والخميس', 'This offer is on Tuesday to Thursday only');
   if (CHOICE[it.name]) return askSauces(i);
   add(String(i));
